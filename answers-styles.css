@@ -111,47 +111,49 @@ h1 {
     stroke-linejoin: round;
 }
 
-/* ---- Camcorder frame shown now and then by the "Glitch" filter ---- */
+/* ---- Camcorder frame shown now and then by the "Glitch" filter ----
+   It follows the tracked face: glitch-face.js sets its position and size,
+   and --frame-size (its font size), which everything inside scales with. */
 #viewfinder {
     position: fixed;
-    inset: 24px 24px 52px; /* the bottom edge stays above the "clear all answers" button */
     z-index: 1; /* over the person, under the buttons */
     pointer-events: none;
     color: white;
     font-family: sans-serif;
+    font-size: var(--frame-size, 20px);
     text-shadow: 0 0 4px rgba(0, 0, 0, 0.6); /* readable on bright pictures */
 }
 
 #viewfinder .corner {
     position: absolute;
-    width: 48px;
-    height: 48px;
+    width: 1.8em;
+    height: 1.8em;
     border: 0 solid white;
     filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5));
 }
 
-#viewfinder .corner-top-left { top: 0; left: 0; border-top-width: 4px; border-left-width: 4px; }
-#viewfinder .corner-top-right { top: 0; right: 0; border-top-width: 4px; border-right-width: 4px; }
-#viewfinder .corner-bottom-left { bottom: 0; left: 0; border-bottom-width: 4px; border-left-width: 4px; }
-#viewfinder .corner-bottom-right { bottom: 0; right: 0; border-bottom-width: 4px; border-right-width: 4px; }
+#viewfinder .corner-top-left { top: 0; left: 0; border-top-width: 0.16em; border-left-width: 0.16em; }
+#viewfinder .corner-top-right { top: 0; right: 0; border-top-width: 0.16em; border-right-width: 0.16em; }
+#viewfinder .corner-bottom-left { bottom: 0; left: 0; border-bottom-width: 0.16em; border-left-width: 0.16em; }
+#viewfinder .corner-bottom-right { bottom: 0; right: 0; border-bottom-width: 0.16em; border-right-width: 0.16em; }
 
 #viewfinder p {
     position: absolute;
-    top: 16px;
+    top: 0.6em;
     margin: 0;
-    font-size: clamp(1em, 3.5vw, 1.5em); /* smaller on phones */
+    white-space: nowrap;
 }
 
 .rec {
-    left: 24px;
+    left: 0.9em;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 0.4em;
 }
 
 .rec-dot {
-    width: 16px;
-    height: 16px;
+    width: 0.65em;
+    height: 0.65em;
     border-radius: 50%;
     background: red;
     animation: rec-blink 1s step-end infinite;
@@ -162,7 +164,7 @@ h1 {
 }
 
 .trust {
-    right: 24px;
+    right: 0.9em;
     text-align: right;
 }
 
