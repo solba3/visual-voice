@@ -3,11 +3,13 @@
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
 // white in its solid black pupil, warped to fill the circle. Drawn with
 // wobbly, hand-drawn lines. 3 seconds after the eye is fully open, the page
-// glitches back to the share page.
+// glitches back to the share page (or, in the projector window, to the
+// Answers page).
 //
 // Needs storage.js loaded first (for loadAnswers).
 
 import { glitchOut } from './glitch-out.js';
+import { isProjector } from './projector-screen.js';
 
 const GLITCH_IN_MS = 500;   // the page arrives glitching, then settles
 const STEP_MS = 60;         // the glitch changes this often
@@ -441,7 +443,10 @@ function glitchIn() {
 function goBackLater() {
   const openedAt = reduceMotion ? 0 : GLITCH_IN_MS + CRACK_MS + PAUSE_MS + OPEN_MS;
   // Replaces this page in the history, so Back doesn't return to the eye.
-  setTimeout(() => glitchOut('index.html', { replace: true }), openedAt + BACK_AFTER_MS);
+  // The projector window goes back to the Answers page; the share page is
+  // on the other screen (projector-screen.js).
+  const next = isProjector ? 'answers.html' : 'index.html';
+  setTimeout(() => glitchOut(next, { replace: true }), openedAt + BACK_AFTER_MS);
 }
 
 const start = performance.now();
