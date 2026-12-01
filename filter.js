@@ -11,7 +11,7 @@
 // The arrow buttons switch between the face filters without reloading, so
 // the answers keep floating where they are.
 
-import { updatePose, drawMask } from './mask.js';
+import { updateEyes, drawPixelEyes } from './pixel-eyes.js';
 import { updateFace, drawGlitchFace, setGlitchFaceActive } from './glitch-face.js';
 import { updateHands } from './hands.js';
 
@@ -19,8 +19,11 @@ const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
 const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
-const FACE_LOST_MS = 150; // keep the mask this long after losing the face...
-const FADE_MS = 250;      // ...then fade it out over this long
+// The filter stays on the face through a single missed frame (on a slow
+// computer a moving head can be lost for one frame), and only fades out
+// once the face is missed this many frames in a row.
+const MISSES_BEFORE_FADE = 2;
+const FADE_MS = 250;
 
 const video = document.querySelector('#container video');
 const scene = document.getElementById('scene');
@@ -35,8 +38,8 @@ const stillCtx = still.getContext('2d');
 
 const FILTERS = [
   {
-    name: 'Smiley mask', // mask.js
-    draw: (ctx, now, opacity) => drawMask(ctx, now, opacity),
+    name: 'Pixel eyes', // pixel-eyes.js
+    draw: (ctx, now, opacity) => drawPixelEyes(ctx, now, opacity),
     setActive: () => {}
   },
   {
@@ -61,7 +64,9 @@ document.getElementById('filter-next').addEventListener('click', () => showFilte
 let faceLandmarker = null;
 let handLandmarker = null;
 let lastVideoTime = -1;
-let lastFaceAt = -Infinity;
+let faceMisses = Infinity; // frames in a row without a face
+let faceLostAt = -Infinity;
+let frameCount = 0;
 let reportedError = false;
 
 // ---- Loading MediaPipe ----
@@ -117,14 +122,18 @@ function analyse(now) {
   if (faceLandmarker) {
     const result = faceLandmarker.detectForVideo(still, now);
     if (result.faceLandmarks.length > 0) {
-      updatePose(result.faceLandmarks[0], scene.width, scene.height, now);
+      updateEyes(result.faceLandmarks[0], scene.width, scene.height);
       updateFace(result.faceLandmarks[0], scene.width, scene.height, now);
-      lastFaceAt = now;
+      faceMisses = 0;
+    } else if (++faceMisses === MISSES_BEFORE_FADE) {
+      faceLostAt = now;
     }
   }
 
-  // Hands stop counting once an answer has been grabbed (grab-transition.js).
-  if (handLandmarker && !grabbed()) {
+  // Hands are checked every other frame, which keeps face tracking quick;
+  // they stop counting once an answer has been grabbed (grab-transition.js).
+  frameCount++;
+  if (handLandmarker && !grabbed() && frameCount % 2 === 0) {
     updateHands(handLandmarker.detectForVideo(still, now), scene, now);
   }
 }
@@ -134,8 +143,7 @@ const grabbed = () => document.documentElement.hasAttribute('data-grabbed');
 function draw(now) {
   // The camera picture, then the chosen filter on the face.
   sceneCtx.drawImage(still, 0, 0);
-  const sinceFace = now - lastFaceAt;
-  const opacity = sinceFace < FACE_LOST_MS ? 1 : 1 - (sinceFace - FACE_LOST_MS) / FADE_MS;
+  const opacity = faceMisses < MISSES_BEFORE_FADE ? 1 : 1 - (now - faceLostAt) / FADE_MS;
   FILTERS[currentFilter].draw(sceneCtx, now, opacity);
 
   // After a grab, the picture breaks into slices that jump sideways.
