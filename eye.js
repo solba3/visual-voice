@@ -1,5 +1,5 @@
 // Eye page: a sketchy eye slowly opens over "DO YOU TRUST ME?" repeated in
-// rows and columns across the page. The answer grabbed on the Answers page
+// rows and columns across the page, with random spots of it glitching. The answer grabbed on the Answers page
 // (grab-transition.js) is scrawled in white in its solid black pupil, warped
 // to fill the circle. Drawn in the same wobbly, hand-drawn style as the
 // smiley mask (mask.js). 3 seconds after the eye is fully open, the page
@@ -338,6 +338,83 @@ function draw(now) {
   requestAnimationFrame(draw);
 }
 
+// ---- Sporadic glitches in the grid ----
+// A few random spots are always glitching, each for a moment: a phrase
+// jumps sideways, splits into red and cyan, scrambles its letters, or flips
+// to white on black; now and then a whole row slides. Only small areas ever
+// flip, so the page never flashes as a whole.
+
+const PHRASE = 'DO YOU TRUST ME?';
+const GRID_STEP_MS = 70;              // the grid changes this often
+const GRID_START_CHANCE = 0.6;        // chance each step of a new glitch starting
+const GRID_GLITCH_MS = [80, 450];     // how long one lasts
+const GRID_MAX_GLITCHES = 7;          // at most this many at once
+const SCRAMBLE = '█▓▒░#@%&?!/<>*';
+const PHRASE_EFFECTS = ['shift', 'split', 'scramble', 'invert', 'shift-split'];
+
+const gridGlitches = new Set();
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const between = (min, max) => min + Math.random() * (max - min);
+
+function scrambled() {
+  return Array.from(PHRASE, (ch) => (ch !== ' ' && Math.random() < 0.4 ? pick(SCRAMBLE) : ch)).join('');
+}
+
+function applyGlitch(glitch) {
+  const { el, effect } = glitch;
+  if (effect.includes('shift')) {
+    el.style.transform = `translateX(${between(-1, 1) * (effect === 'row' ? 80 : 40)}px)`;
+  }
+  if (effect.includes('split')) {
+    const d = between(2, 6);
+    el.style.textShadow = `${-d}px 0 rgba(255, 0, 90, 0.85), ${d}px 0 rgba(0, 220, 255, 0.85)`;
+  }
+  if (effect === 'scramble') el.textContent = scrambled();
+  if (effect === 'invert') {
+    el.style.background = 'black';
+    el.style.color = 'white';
+  }
+  if (effect === 'row') el.style.transform = `translateX(${between(-1, 1) * 80}px)`;
+}
+
+function clearGlitch({ el, effect }) {
+  el.style.transform = '';
+  el.style.textShadow = '';
+  el.style.background = '';
+  el.style.color = '';
+  if (effect === 'scramble') el.textContent = PHRASE;
+  delete el.dataset.glitching;
+}
+
+function startGridGlitch(now) {
+  const rows = linesBox.children;
+  if (!rows.length) return;
+  const row = rows[Math.floor(Math.random() * rows.length)];
+  const wholeRow = Math.random() < 0.15;
+  const el = wholeRow ? row : pick(row.children);
+  if (!el || el.dataset.glitching) return;
+  el.dataset.glitching = '';
+  const glitch = { el, effect: wholeRow ? 'row' : pick(PHRASE_EFFECTS), until: now + between(...GRID_GLITCH_MS) };
+  applyGlitch(glitch);
+  gridGlitches.add(glitch);
+}
+
+function stepGrid() {
+  const now = performance.now();
+  for (const glitch of gridGlitches) {
+    if (now >= glitch.until || !glitch.el.isConnected) {
+      clearGlitch(glitch);
+      gridGlitches.delete(glitch);
+    } else if (glitch.effect === 'scramble' || Math.random() < 0.3) {
+      applyGlitch(glitch); // keeps changing while it lasts
+    }
+  }
+  while (gridGlitches.size < GRID_MAX_GLITCHES && Math.random() < GRID_START_CHANCE) {
+    startGridGlitch(now);
+    if (Math.random() < 0.5) break;
+  }
+}
+
 // ---- Arriving: a short glitch, then the eye opens ----
 
 function glitchIn() {
@@ -371,5 +448,6 @@ const start = performance.now();
 resize();
 window.addEventListener('resize', resize);
 glitchIn();
+if (!reduceMotion) setInterval(stepGrid, GRID_STEP_MS); // people who ask for less motion get a still grid
 requestAnimationFrame(draw);
 goBackLater();
