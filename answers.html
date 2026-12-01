@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="answers-styles.css">
+  <script src="theme.js"></script>
 
   <title>Answers</title>
 </head>
@@ -19,9 +20,45 @@
     <canvas id="scene"></canvas>
     <canvas id="front"></canvas>
   </div>
+
+  <!-- Camcorder frame that the "Glitch" filter shows now and then. -->
+  <div id="viewfinder" hidden aria-hidden="true">
+    <span class="corner corner-top-left"></span>
+    <span class="corner corner-top-right"></span>
+    <span class="corner corner-bottom-left"></span>
+    <span class="corner corner-bottom-right"></span>
+    <p class="rec"><span class="rec-dot"></span>REC</p>
+    <p class="trust">Do you trust me?</p>
+  </div>
+
+  <!-- Switch between the face filters. -->
+  <button type="button" id="filter-prev" class="filter-arrow" aria-label="Previous filter">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+  </button>
+  <button type="button" id="filter-next" class="filter-arrow" aria-label="Next filter">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+  <p id="filter-name" class="visually-hidden" aria-live="polite"></p>
+
+  <!-- The reply after someone submits an answer (answers.html#response).
+       It covers the page, then glitches away to show the webcam. -->
+  <div id="response">
+    <div id="response-content" class="response-layer">
+      <div id="thinking" role="status">
+        <svg class="spinner" viewBox="0 0 50 50" aria-hidden="true">
+          <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="90 150"/>
+        </svg>
+        <p class="response-text">Thinking...</p>
+      </div>
+      <p id="reply" class="response-text" data-reply aria-hidden="true" hidden></p>
+    </div>
+    <p id="reply-for-screen-readers" class="visually-hidden" aria-live="polite"></p>
+  </div>
+
   <script src="storage.js"></script>
   <script src="answers.js"></script>
   <script src="camera.js"></script>
+  <script src="response.js"></script>
   <script type="module" src="filter.js"></script>
 </body>
 </html>

@@ -69,3 +69,179 @@ h1 {
       bottom: 16px;
       z-index: 2;
     }
+
+/* ---- Arrow buttons: switch between the face filters ---- */
+.filter-arrow {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+    border: 2px solid black;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.85);
+    color: black;
+    cursor: pointer;
+}
+
+[data-theme="dark"] .filter-arrow {
+    border-color: white;
+    background: rgba(0, 0, 0, 0.75);
+    color: white;
+}
+
+#filter-prev {
+    left: 16px;
+}
+
+#filter-next {
+    right: 16px;
+}
+
+.filter-arrow svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---- Camcorder frame shown now and then by the "Glitch" filter ---- */
+#viewfinder {
+    position: fixed;
+    inset: 24px 24px 52px; /* the bottom edge stays above the "clear all answers" button */
+    z-index: 1; /* over the person, under the buttons */
+    pointer-events: none;
+    color: white;
+    font-family: sans-serif;
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.6); /* readable on bright pictures */
+}
+
+#viewfinder .corner {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border: 0 solid white;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5));
+}
+
+#viewfinder .corner-top-left { top: 0; left: 0; border-top-width: 4px; border-left-width: 4px; }
+#viewfinder .corner-top-right { top: 0; right: 0; border-top-width: 4px; border-right-width: 4px; }
+#viewfinder .corner-bottom-left { bottom: 0; left: 0; border-bottom-width: 4px; border-left-width: 4px; }
+#viewfinder .corner-bottom-right { bottom: 0; right: 0; border-bottom-width: 4px; border-right-width: 4px; }
+
+#viewfinder p {
+    position: absolute;
+    top: 16px;
+    margin: 0;
+    font-size: clamp(1em, 3.5vw, 1.5em); /* smaller on phones */
+}
+
+.rec {
+    left: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.rec-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: red;
+    animation: rec-blink 1s step-end infinite;
+}
+
+@keyframes rec-blink {
+    50% { opacity: 0; }
+}
+
+.trust {
+    right: 24px;
+    text-align: right;
+}
+
+/* Glitching in or out: red and cyan edges. */
+#viewfinder.glitching {
+    text-shadow: -3px 0 rgba(255, 0, 90, 0.9), 3px 0 rgba(0, 220, 255, 0.9);
+}
+
+#viewfinder.glitching .corner {
+    filter: drop-shadow(-3px 0 rgba(255, 0, 90, 0.9)) drop-shadow(3px 0 rgba(0, 220, 255, 0.9));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rec-dot { animation: none; }
+}
+
+/* ---- Reply after submitting an answer (answers.html#response) ----
+   Covers the whole page until it glitches away to show the webcam.
+   Shown only when the address ends in #response. */
+#response {
+    display: none;
+}
+
+#response:target {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+}
+
+/* The reply itself, and the copies of it used for the glitch. */
+.response-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    text-align: center;
+    background: white;
+    color: black;
+}
+
+[data-theme="dark"] .response-layer {
+    background: black;
+    color: white;
+}
+
+/* Same size as a heading, without the bold. */
+.response-text {
+    font-size: 2em;
+    font-weight: normal;
+    margin: 0.67em 0;
+    white-space: pre-line; /* keeps the line break in the reply */
+}
+
+.spinner {
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 3s; }
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
