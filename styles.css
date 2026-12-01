@@ -21,10 +21,6 @@ body {
 
   #struggle {
     margin-bottom: 15px;
-    width: 1012px;
-    height: 64px;
-    left: calc(50% - 1012px/2);
-    top: calc(50% - 64px/2);
 
     background: #FFFDFD;
     border: 1px solid #C4C4C4;
