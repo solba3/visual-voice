@@ -94,7 +94,12 @@ async function loadModels() {
 
     const [face, hand] = await Promise.allSettled([
       createTask(FaceLandmarker, vision, FACE_MODEL, { numFaces: 1 }),
-      createTask(HandLandmarker, vision, HAND_MODEL, { numHands: 2 })
+      createTask(HandLandmarker, vision, HAND_MODEL, {
+        numHands: 2,
+        // Stricter than MediaPipe's default 0.5, so unclear hands are dropped.
+        minHandDetectionConfidence: 0.7,
+        minHandPresenceConfidence: 0.7
+      })
     ]);
 
     if (face.status === 'fulfilled') faceLandmarker = face.value;
