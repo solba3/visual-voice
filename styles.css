@@ -1,5 +1,20 @@
+/* Colours: light mode by default; theme.js switches to dark mode,
+   which swaps black and white. */
+:root {
+  --bg: white;
+  --fg: black;
+}
+
+:root[data-theme="dark"] {
+  --bg: black;
+  --fg: white;
+  color-scheme: dark; /* the text box and Submit button turn dark too */
+}
+
 body {
       margin: 0;
+      background: var(--bg);
+      color: var(--fg);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -34,4 +49,48 @@ body {
       bottom: 16px;
       left: 0;
       right: 0;
+    }
+
+
+    [data-theme="dark"] a {
+      color: var(--fg);
+    }
+
+    [data-theme="dark"] #struggle {
+      background: black;
+    }
+
+    /* Light and dark mode buttons, above the answers link. The chosen
+       one has its icon filled in. */
+    .theme-toggle {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .theme-button {
+      width: 44px;
+      height: 44px;
+      padding: 8px;
+      border: 2px solid var(--fg);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--fg);
+      cursor: pointer;
+    }
+
+    .theme-button svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .theme-button[aria-pressed="true"] .icon-fill {
+      fill: currentColor;
     }
