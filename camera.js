@@ -1,4 +1,5 @@
-// Answers page: shows the webcam in the <video> inside #container.
+// Answers page: starts the webcam in the <video> inside #container.
+// filter.js draws it, with the face filter, onto the page.
 // It starts on page load; the "start" button tries again, e.g. after the
 // person allowed the camera they had first blocked.
 
@@ -20,7 +21,7 @@ async function startCamera() {
 
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 320, height: 240 }
+      video: { width: 1280, height: 720 } // sharp enough to fill the window
     });
     cameraVideo.srcObject = cameraStream;
   } catch (err) {
