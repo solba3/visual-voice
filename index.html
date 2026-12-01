@@ -12,8 +12,14 @@
 <body>
   <h1>What are you struggling with?</h1>
   <form id="share-form">
-    <textarea id="struggle" name="struggle" maxlength="500" aria-label="What are you struggling with?"></textarea>
-    <button type="submit">Enter</button>
+    <div class="entry">
+      <textarea id="struggle" name="struggle" maxlength="500" aria-label="What are you struggling with?"
+                placeholder="Don't be afraid to share anything."></textarea>
+      <!-- Shown once something is typed (index.js). -->
+      <button type="submit" id="send" aria-label="Submit" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </div>
   </form>
 
   <p id="affirmation" aria-hidden="true"></p>

@@ -3,6 +3,14 @@
 
 const form = document.getElementById('share-form');
 const textarea = document.getElementById('struggle');
+const sendButton = document.getElementById('send');
+
+// The send button only shows once something has been typed.
+function updateSendButton() {
+  sendButton.hidden = textarea.value.trim() === '';
+}
+textarea.addEventListener('input', updateSendButton);
+window.addEventListener('pageshow', updateSendButton); // e.g. coming back with Back
 
 // Save the answer in this browser, then show the reply, which leads into
 // the webcam view.
