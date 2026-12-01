@@ -33,6 +33,9 @@ function showAnswers() {
     const el = document.createElement('p');
     el.className = 'answer';
     el.textContent = answer.text; // textContent, so typed HTML is shown as text
+    // Grabbing an answer (hands.js) also works by click or keyboard.
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
     // New random size from 12px to 20px on every load.
     el.style.fontSize = Math.round(randomBetween(12, 20)) + 'px';
     document.body.appendChild(el);
@@ -60,6 +63,7 @@ function step(time) {
   lastTime = time;
 
   for (const f of floaters) {
+    if (f.el.classList.contains('grab-target')) continue; // a hand is over it: hold still
     const { maxX, maxY } = limits(f.el);
     f.x += f.vx * dt;
     f.y += f.vy * dt;

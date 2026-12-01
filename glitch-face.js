@@ -6,6 +6,8 @@
 // answers.html) with a red REC dot and "Do you trust me?" glitches in around
 // the face, follows it for 2 seconds, and then glitches away.
 
+import { canvasToWindow } from './view.js';
+
 // The outline of the face, as MediaPipe face mesh landmark numbers.
 const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379,
   378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -192,9 +194,8 @@ export function drawGlitchFace(ctx, source, now) {
 const frameElement = document.getElementById('viewfinder');
 const viewfinder = { state: 'off', until: Infinity, step: -1 };
 
-// Puts the camera frame around the face. The face is known in camera
-// picture pixels; the picture is shown mirrored and scaled to cover the
-// window, so this converts it to window pixels.
+// Puts the camera frame around the face, converting the face's position on
+// the camera picture to window pixels.
 let frameBox = null; // smoothed { left, top, width, height } in window pixels
 let framePlacedAt = 0;
 
@@ -204,12 +205,9 @@ function placeFrame(canvas, now) {
   frameElement.style.visibility = tracking ? '' : 'hidden'; // no face: no frame
   if (!tracking) return;
 
-  const shown = canvas.getBoundingClientRect();
-  const scale = Math.max(shown.width / canvas.width, shown.height / canvas.height);
-  const cropX = (canvas.width * scale - shown.width) / 2;
-  const cropY = (canvas.height * scale - shown.height) / 2;
-  const toWindowX = (x) => shown.right - (x * scale - cropX); // mirrored
-  const toWindowY = (y) => shown.top + y * scale - cropY;
+  const toWindow = canvasToWindow(canvas);
+  const toWindowX = toWindow.x;
+  const toWindowY = toWindow.y;
 
   const xs = face.outline.map((p) => p.x);
   const ys = face.outline.map((p) => p.y);

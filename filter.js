@@ -3,7 +3,8 @@
 // The webcam picture and the chosen face filter are drawn on the #scene
 // canvas, behind the floating answers. The canvas is mirrored in CSS.
 //
-// MediaPipe's Face Landmarker finds the face. It runs in the browser: camera
+// MediaPipe's Face Landmarker finds the face, and its Hand Landmarker finds
+// hands, for grabbing answers (hands.js). It runs in the browser: camera
 // frames are never uploaded. If MediaPipe can't load, the plain camera
 // picture still shows.
 //
@@ -12,9 +13,11 @@
 
 import { updatePose, drawMask } from './mask.js';
 import { updateFace, drawGlitchFace, setGlitchFaceActive } from './glitch-face.js';
+import { updateHands } from './hands.js';
 
 const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
 const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 const FACE_LOST_MS = 150; // keep the mask this long after losing the face...
 const FADE_MS = 250;      // ...then fade it out over this long
@@ -56,6 +59,7 @@ document.getElementById('filter-prev').addEventListener('click', () => showFilte
 document.getElementById('filter-next').addEventListener('click', () => showFilter(currentFilter + 1));
 
 let faceLandmarker = null;
+let handLandmarker = null;
 let lastVideoTime = -1;
 let lastFaceAt = -Infinity;
 let reportedError = false;
@@ -79,9 +83,20 @@ async function createTask(TaskClass, vision, modelPath, options) {
 
 async function loadModels() {
   try {
-    const { FilesetResolver, FaceLandmarker } = await import(`${MEDIAPIPE}/vision_bundle.mjs`);
+    const { FilesetResolver, FaceLandmarker, HandLandmarker } =
+      await import(`${MEDIAPIPE}/vision_bundle.mjs`);
     const vision = await FilesetResolver.forVisionTasks(`${MEDIAPIPE}/wasm`);
-    faceLandmarker = await createTask(FaceLandmarker, vision, FACE_MODEL, { numFaces: 1 });
+
+    const [face, hand] = await Promise.allSettled([
+      createTask(FaceLandmarker, vision, FACE_MODEL, { numFaces: 1 }),
+      createTask(HandLandmarker, vision, HAND_MODEL, { numHands: 2 })
+    ]);
+
+    if (face.status === 'fulfilled') faceLandmarker = face.value;
+    else console.error('Face tracking is unavailable:', face.reason);
+
+    if (hand.status === 'fulfilled') handLandmarker = hand.value;
+    else console.error('Hand tracking is unavailable:', hand.reason);
   } catch (err) {
     console.error('MediaPipe could not load:', err);
   }
@@ -97,7 +112,7 @@ function matchVideoSize() {
   scene.height = still.height = height;
 }
 
-// Finds the face in the current still.
+// Finds the face and hands in the current still.
 function analyse(now) {
   if (faceLandmarker) {
     const result = faceLandmarker.detectForVideo(still, now);
@@ -107,7 +122,14 @@ function analyse(now) {
       lastFaceAt = now;
     }
   }
+
+  // Hands stop counting once an answer has been grabbed (grab-transition.js).
+  if (handLandmarker && !grabbed()) {
+    updateHands(handLandmarker.detectForVideo(still, now), scene, now);
+  }
 }
+
+const grabbed = () => document.documentElement.hasAttribute('data-grabbed');
 
 function draw(now) {
   // The camera picture, then the chosen filter on the face.
@@ -115,6 +137,18 @@ function draw(now) {
   const sinceFace = now - lastFaceAt;
   const opacity = sinceFace < FACE_LOST_MS ? 1 : 1 - (sinceFace - FACE_LOST_MS) / FADE_MS;
   FILTERS[currentFilter].draw(sceneCtx, now, opacity);
+
+  // After a grab, the picture breaks into slices that jump sideways.
+  if (grabbed()) {
+    const { width, height } = scene;
+    for (let y = 0; y < height;) {
+      const h = Math.min(height - y, 8 + Math.random() * 60);
+      if (Math.random() < 0.6) {
+        sceneCtx.drawImage(scene, 0, y, width, h, (Math.random() - 0.5) * width * 0.15, y, width, h);
+      }
+      y += h;
+    }
+  }
 }
 
 function frame(now) {

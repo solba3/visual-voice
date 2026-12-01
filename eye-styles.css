@@ -1,0 +1,45 @@
+/* Eye page: "DO YOU TRUST ME?" repeated down a white page, with a sketchy
+   eye in front of it (eye.js). */
+body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    background: white;
+    color: black;
+}
+
+#trust-lines {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+/* Heading size. */
+.trust-line {
+    margin: 0;
+    font-size: 2em;
+    font-weight: bold;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+#eye {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

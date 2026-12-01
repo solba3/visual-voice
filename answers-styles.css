@@ -226,3 +226,57 @@ body {
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+/* ---- Grabbing answers with your hands (hands.js) ---- */
+.answer {
+    cursor: pointer;
+}
+
+/* The answer a hand is over. */
+.answer.grab-target {
+    outline: 3px solid black;
+    outline-offset: 3px;
+}
+
+/* A ring where each hand is; it shrinks and fills when the hand closes. */
+.hand-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border: 3px solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px black;
+    pointer-events: none;
+}
+
+.hand-cursor.closed {
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    background: white;
+}
+
+/* The glitch into the eye page (grab-transition.js). */
+.grab-white {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: white;
+    opacity: 0;
+}
+
+.grab-tear {
+    position: absolute;
+    left: -5%;
+    right: -5%;
+    background: white;
+}
+
+.grab-filter {
+    position: absolute;
+}
