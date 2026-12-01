@@ -2,9 +2,11 @@
 //
 // The tracked face is shown with its colours pulled apart (red one way,
 // cyan the other), wobbling a little, with random bursts where the face
-// slices and jumps. Now and then the view glitches into a white camcorder
-// frame (#viewfinder in answers.html) with a red REC dot and
-// "Do you trust me?", which stays for 2 seconds and then glitches away.
+// slices and jumps. Now and then a white camcorder frame (#viewfinder in
+// answers.html) with a red REC dot and "Do you trust me?" glitches in around
+// the face, follows it for 2 seconds, and then glitches away.
+
+import { canvasToWindow } from './view.js';
 
 // The outline of the face, as MediaPipe face mesh landmark numbers.
 const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379,
@@ -27,6 +29,11 @@ const FIRST_FRAME_MS = [3000, 8000];    // first camera frame, after switching t
 const FRAME_GAP_MS = [6000, 15000];     // time between camera frames
 const FRAME_SHOW_MS = 2000;             // how long the camera frame stays
 const FRAME_GLITCH_MS = 350;            // glitching in and out of the camera frame
+// Room between the face and the camera frame, in face widths.
+const FRAME_PAD_SIDE = 0.45;
+const FRAME_PAD_TOP = 0.55;             // more on top, for REC and the text
+const FRAME_PAD_BOTTOM = 0.25;
+const FRAME_SMOOTH_MS = 50;             // smooths out small jumps in tracking
 
 // People who ask their system for less motion get a steady colour split:
 // no bursts, and the camera frame appears and disappears without flicker.
@@ -123,6 +130,7 @@ function channel(name, source, box, color) {
 // Draws the glitched face from `source` (the camera picture) onto ctx.
 export function drawGlitchFace(ctx, source, now) {
   updateViewfinder(now);
+  placeFrame(ctx.canvas, now);
   if (!face || now - face.seenAt > 300) return; // no face right now
   const { box, size } = face;
   if (box.w < 8 || box.h < 8) return;
@@ -185,6 +193,58 @@ export function drawGlitchFace(ctx, source, now) {
 
 const frameElement = document.getElementById('viewfinder');
 const viewfinder = { state: 'off', until: Infinity, step: -1 };
+
+// Puts the camera frame around the face, converting the face's position on
+// the camera picture to window pixels.
+let frameBox = null; // smoothed { left, top, width, height } in window pixels
+let framePlacedAt = 0;
+
+function placeFrame(canvas, now) {
+  if (frameElement.hidden) return;
+  const tracking = face && now - face.seenAt < 300;
+  frameElement.style.visibility = tracking ? '' : 'hidden'; // no face: no frame
+  if (!tracking) return;
+
+  const toWindow = canvasToWindow(canvas);
+  const toWindowX = toWindow.x;
+  const toWindowY = toWindow.y;
+
+  const xs = face.outline.map((p) => p.x);
+  const ys = face.outline.map((p) => p.y);
+  const size = face.size;
+  // Mirroring swaps the face's left and right edges.
+  const left = toWindowX(Math.max(...xs) + size * FRAME_PAD_SIDE);
+  const right = toWindowX(Math.min(...xs) - size * FRAME_PAD_SIDE);
+  const top = toWindowY(Math.min(...ys) - size * FRAME_PAD_TOP);
+  const bottom = toWindowY(Math.max(...ys) + size * FRAME_PAD_BOTTOM);
+
+  // Keep the whole frame inside the window, so its text is never cut off.
+  const margin = 8;
+  const width = Math.min(right - left, window.innerWidth - margin * 2);
+  const height = Math.min(bottom - top, window.innerHeight - margin * 2);
+  const target = {
+    left: Math.min(Math.max(left, margin), window.innerWidth - margin - width),
+    top: Math.min(Math.max(top, margin), window.innerHeight - margin - height),
+    width,
+    height
+  };
+
+  if (!frameBox || now - framePlacedAt > 500) {
+    frameBox = target;
+  } else {
+    const t = 1 - Math.exp(-(now - framePlacedAt) / FRAME_SMOOTH_MS);
+    for (const key of Object.keys(target)) frameBox[key] += (target[key] - frameBox[key]) * t;
+  }
+  framePlacedAt = now;
+
+  const style = frameElement.style;
+  style.left = `${frameBox.left}px`;
+  style.top = `${frameBox.top}px`;
+  style.width = `${frameBox.width}px`;
+  style.height = `${frameBox.height}px`;
+  // Text and corners scale with the frame, so they fit across its top.
+  style.setProperty('--frame-size', `${Math.min(40, Math.max(11, frameBox.width * 0.055))}px`);
+}
 
 function setFrame(visible, glitching = false, dx = 0, dy = 0) {
   frameElement.hidden = !visible;

@@ -4,12 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="answers-styles.css">
-  <script src="theme.js"></script>
 
   <title>Answers</title>
 </head>
 <body>
-  <h1>Answers</h1>
   <p id="empty" hidden>No answers yet.</p>
 
   <button id="clear" type="button">clear all answers</button>
@@ -18,7 +16,6 @@
   <div id="container">
     <video></video>
     <canvas id="scene"></canvas>
-    <canvas id="front"></canvas>
   </div>
 
   <!-- Camcorder frame that the "Glitch" filter shows now and then. -->
@@ -39,6 +36,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
   </button>
   <p id="filter-name" class="visually-hidden" aria-live="polite"></p>
+
+  <!-- Where each tracked hand is (hands.js). -->
+  <div id="hand-cursors" aria-hidden="true"></div>
 
   <!-- The reply after someone submits an answer (answers.html#response).
        It covers the page, then glitches away to show the webcam. -->
