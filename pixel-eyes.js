@@ -19,7 +19,7 @@ const COVER_H = 0.5;                   // half its height (tall enough for a wid
 const SOLID_CORE = 0.85;               // inside this much of the patch, cells never flicker (covers the eye even with the head tilted)
 const SPREAD_X = 0.55;                 // how far popping squares stray from the eye's centre
 const SPREAD_Y = 0.35;
-const SIZES = [1, 1, 1, 1, 2, 2, 2, 3, 4]; // square sizes in cells: small ones more often
+const SIZES = [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 8]; // square sizes in cells (up to about 1 eye width): small ones more often
 
 const SQUARES_PER_SECOND = 90;         // per eye
 const LIFE_MS = [40, 420];             // how long a square stays
