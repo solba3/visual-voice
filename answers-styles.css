@@ -1,9 +1,8 @@
-/* Camera picture: fills the window, mirrored like a mirror.
-   The video is only the source; filter.js draws it on the two canvases:
-   #scene behind the answers, #front (the person and the mask) in front. */
+/* Camera picture: fills the window, mirrored like a mirror, behind the
+   floating answers. The video is only the source; filter.js draws it, with
+   the face filter, on the #scene canvas. */
 #container video,
-#scene,
-#front {
+#scene {
     position: fixed;
     inset: 0;
     width: 100%;
@@ -17,17 +16,12 @@
     z-index: -1;
 }
 
-#front {
-    z-index: 1;
-    pointer-events: none; /* clicks go through to what's underneath */
-}
-
 /* Once the filter is drawing, hide the plain video (it keeps playing). */
 .filter-on #container video {
     opacity: 0;
 }
 
-/* Buttons stay above the person. */
+/* Buttons stay above the answers. */
 #start {
     position: relative;
     z-index: 2;
@@ -37,10 +31,6 @@ body {
       margin: 0;
       height: 100vh;
       overflow: hidden;
-}
-
-h1 {
-      text-align: center;
 }
 
     /* Each answer is moved around with a transform from its top-left corner. */
@@ -116,7 +106,7 @@ h1 {
    and --frame-size (its font size), which everything inside scales with. */
 #viewfinder {
     position: fixed;
-    z-index: 1; /* over the person, under the buttons */
+    z-index: 0; /* over the camera, under the answers and buttons */
     pointer-events: none;
     color: white;
     font-family: sans-serif;
