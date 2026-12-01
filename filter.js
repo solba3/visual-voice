@@ -152,6 +152,7 @@ function draw(now) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (video.readyState < 2 || !video.videoWidth) return; // camera not ready yet
+  if (document.documentElement.hasAttribute('data-covered')) return; // reply covers the page (response.js)
 
   matchVideoSize();
   if (video.currentTime !== lastVideoTime) {

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="answers-styles.css">
+  <script src="theme.js"></script>
 
   <title>Answers</title>
 </head>
@@ -19,9 +20,26 @@
     <canvas id="scene"></canvas>
     <canvas id="front"></canvas>
   </div>
+
+  <!-- The reply after someone submits an answer (answers.html#response).
+       It covers the page, then glitches away to show the webcam. -->
+  <div id="response">
+    <div id="response-content" class="response-layer">
+      <div id="thinking" role="status">
+        <svg class="spinner" viewBox="0 0 50 50" aria-hidden="true">
+          <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="90 150"/>
+        </svg>
+        <p class="response-text">Thinking...</p>
+      </div>
+      <p id="reply" class="response-text" data-reply aria-hidden="true" hidden></p>
+    </div>
+    <p id="reply-for-screen-readers" class="visually-hidden" aria-live="polite"></p>
+  </div>
+
   <script src="storage.js"></script>
   <script src="answers.js"></script>
   <script src="camera.js"></script>
+  <script src="response.js"></script>
   <script type="module" src="filter.js"></script>
 </body>
 </html>

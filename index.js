@@ -4,12 +4,15 @@
 const form = document.getElementById('share-form');
 const textarea = document.getElementById('struggle');
 
-// Save the answer in this browser instead of reloading the page.
+// Save the answer in this browser, then show the reply, which leads into
+// the webcam view.
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const text = textarea.value.trim();
-  if (!text) return;                  // skip empty submissions
-  if (saveAnswer(text)) form.reset(); // clear the box only once it's saved
+  if (!text) return; // skip empty submissions
+  saveAnswer(text);
+  form.reset(); // so going back doesn't show it ready to send twice
+  location.href = 'answers.html#response';
 });
 
 const lines = [
