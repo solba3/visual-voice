@@ -6,6 +6,8 @@ body {
       align-items: center;
       justify-content: center;
       text-align: center;
+      font-family: 'Noto Sans', sans-serif;
+
     }
 
     form {

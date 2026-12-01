@@ -31,6 +31,7 @@ body {
       margin: 0;
       height: 100vh;
       overflow: hidden;
+      font-family: 'Noto Sans', sans-serif;
 }
 
     /* Each answer is moved around with a transform from its top-left corner. */
