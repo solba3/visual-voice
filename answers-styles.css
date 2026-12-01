@@ -259,24 +259,3 @@ body {
     margin: -12px 0 0 -12px;
     background: white;
 }
-
-/* The glitch into the eye page (grab-transition.js). */
-.grab-white {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    pointer-events: none;
-    background: white;
-    opacity: 0;
-}
-
-.grab-tear {
-    position: absolute;
-    left: -5%;
-    right: -5%;
-    background: white;
-}
-
-.grab-filter {
-    position: absolute;
-}

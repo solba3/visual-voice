@@ -1,5 +1,5 @@
-/* Eye page: "DO YOU TRUST ME?" repeated down a white page, with a sketchy
-   eye in front of it (eye.js). */
+/* Eye page: "DO YOU TRUST ME?" repeated in rows and columns across a white
+   page, with a sketchy eye in front of it (eye.js). */
 body {
     margin: 0;
     height: 100vh;
@@ -18,8 +18,17 @@ body {
     overflow: hidden;
 }
 
+/* One row of the phrase, wider than the window and centred, so it's cut
+   off evenly at both edges. */
+.trust-row {
+    display: flex;
+    justify-content: center;
+    column-gap: 1.5em;
+}
+
 /* Heading size. */
 .trust-line {
+    flex: none;
     margin: 0;
     font-size: 2em;
     font-weight: bold;
