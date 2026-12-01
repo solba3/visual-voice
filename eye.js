@@ -1,8 +1,8 @@
 // Eye page: a sketchy eye slowly opens over "DO YOU TRUST ME?" repeated in
-// rows and columns across the page, with random spots of it glitching. The answer grabbed on the Answers page
-// (grab-transition.js) is scrawled in white in its solid black pupil, warped
-// to fill the circle. Drawn in the same wobbly, hand-drawn style as the
-// smiley mask (mask.js). 3 seconds after the eye is fully open, the page
+// rows and columns across the page, with random spots of it glitching. The
+// answer grabbed on the Answers page (grab-transition.js) is scrawled in
+// white in its solid black pupil, warped to fill the circle. Drawn with
+// wobbly, hand-drawn lines. 3 seconds after the eye is fully open, the page
 // glitches back to the share page.
 //
 // Needs storage.js loaded first (for loadAnswers).
@@ -73,7 +73,7 @@ function fillLines() {
   for (let r = 1; r < rows; r++) linesBox.appendChild(firstRow.cloneNode(true));
 }
 
-// ---- Repeatable random numbers (same idea as mask.js) ----
+// ---- Repeatable random numbers ----
 // The same seed gives the same numbers, so a line keeps its wobble until
 // the next re-draw instead of flickering every frame.
 
