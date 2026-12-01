@@ -19,13 +19,61 @@ body {
     align-items: center;
   }
 
+  /* The text box (5/7 of the window wide) with the send button inside it. */
+  .entry {
+    position: relative;
+    width: calc(100vw * 5 / 7);
+  }
+
   #struggle {
-    margin-bottom: 15px;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 72px;        /* twice its old height */
+    padding: 12px 72px 12px 20px; /* clear of the rounded corners; room on the right for the send button */
+    resize: none;        /* keeps the size above */
 
     background: #FFFDFD;
     border: 1px solid #C4C4C4;
     box-shadow: 0px 0px 10px 6px rgba(0, 0, 0, 0.1);
     border-radius: 25px;
+  }
+
+  #struggle::placeholder {
+    color: rgba(0, 0, 0, 0.5);
+  }
+
+  /* Send button: a black circle with a white up arrow, at the right of the box. */
+  #send {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: black;
+    color: white;
+    cursor: pointer;
+  }
+
+  #send[hidden] {
+    display: none;
+  }
+
+  #send svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
 
