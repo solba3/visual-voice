@@ -2,21 +2,21 @@
 // Needs storage.js loaded first.
 
 const form = document.getElementById('share-form');
-const textarea = document.getElementById('struggle');
+const field = document.getElementById('struggle');
 const sendButton = document.getElementById('send');
 
 // The send button only shows once something has been typed.
 function updateSendButton() {
-  sendButton.hidden = textarea.value.trim() === '';
+  sendButton.hidden = field.value.trim() === '';
 }
-textarea.addEventListener('input', updateSendButton);
+field.addEventListener('input', updateSendButton);
 window.addEventListener('pageshow', updateSendButton); // e.g. coming back with Back
 
 // Save the answer in this browser, then show the reply, which leads into
 // the webcam view.
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const text = textarea.value.trim();
+  const text = field.value.trim();
   if (!text) return; // skip empty submissions
   saveAnswer(text);
   form.reset(); // so going back doesn't show it ready to send twice
