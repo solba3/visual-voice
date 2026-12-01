@@ -76,12 +76,6 @@ body {
     cursor: pointer;
 }
 
-[data-theme="dark"] .filter-arrow {
-    border-color: white;
-    background: rgba(0, 0, 0, 0.75);
-    color: white;
-}
-
 #filter-prev {
     left: 16px;
 }
@@ -197,11 +191,6 @@ body {
     text-align: center;
     background: white;
     color: black;
-}
-
-[data-theme="dark"] .response-layer {
-    background: black;
-    color: white;
 }
 
 /* Same size as a heading, without the bold. */
