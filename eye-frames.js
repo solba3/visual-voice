@@ -9,10 +9,12 @@
 // Frames are read with Chrome's ImageDecoder, which gives each frame and how
 // long it shows, so the page knows exactly when the animation ends.
 
-const FIND_SCALE = 0.25;     // the pupil is found on a quarter-size copy of each frame (fast)
+const FIND_WIDTH = 480;      // the pupil is found on a copy of each frame at most this wide (fast, and thin strokes stay unbroken)
 const SEE_THROUGH = 128;     // alpha below this counts as see-through
-const MIN_PUPIL = 0.0005;    // ignore enclosed specks smaller than this share of the frame
-const GROW = 2;              // grow the found hole by this many (quarter-size) pixels, to tuck under its outline
+const MIN_PUPIL = 0.0005;    // ignore enclosed specks smaller than this share of the frame...
+const MIN_THICKNESS = 0.035; // ...and thin slivers (like gaps between brush strands in a stroke):
+                             // a pupil must average at least this share of the frame's height in thickness
+const GROW = 2;              // grow the found hole by this many (search-size) pixels, to tuck under its outline
 
 // Opens the animation at `url`. Resolves to null if it's missing or this
 // browser can't read it frame by frame (eye.js then draws its own eye).
@@ -49,13 +51,15 @@ const work = document.createElement('canvas');
 const workCtx = work.getContext('2d', { willReadFrequently: true });
 
 // Finds the pupil: the largest see-through area that's enclosed (can't be
-// reached from the frame's edges without crossing the drawing). Returns
+// reached from the frame's edges without crossing the drawing) and isn't
+// just a thin sliver inside a brush stroke. Returns
 // null while the eye is closed, else { mask, x, y, radius } where mask is a
 // small canvas of the hole (stretch it over the whole frame to use it) and
 // x, y, radius are in frame pixels.
 export function findPupil(image, width, height) {
-  const w = Math.max(1, Math.round(width * FIND_SCALE));
-  const h = Math.max(1, Math.round(height * FIND_SCALE));
+  const scale = Math.min(1, FIND_WIDTH / width);
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
   work.width = w;
   work.height = h;
   workCtx.clearRect(0, 0, w, h);
@@ -78,7 +82,7 @@ export function findPupil(image, width, height) {
     if (i < w * (h - 1)) reach(i + w);
   }
 
-  // The enclosed areas left over; keep the biggest.
+  // The enclosed areas left over; keep the biggest that's thick enough.
   let best = null;
   const label = new Int32Array(w * h);
   let next = 1;
@@ -96,6 +100,15 @@ export function findPupil(image, width, height) {
         if (j >= 0 && j < w * h && state[j] === 1 && !label[j]) { label[j] = id; stack.push(j); }
       }
     }
+    let left = w;
+    let right = 0;
+    for (const i of pixelsIn) {
+      const x = i % w;
+      if (x < left) left = x;
+      if (x > right) right = x;
+    }
+    const thickness = pixelsIn.length / (right - left + 1); // average height across its width
+    if (thickness < h * MIN_THICKNESS) continue;
     if (!best || pixelsIn.length > best.length) best = pixelsIn;
   }
   if (!best || best.length < w * h * MIN_PUPIL) return null;
@@ -134,9 +147,9 @@ export function findPupil(image, width, height) {
 
   return {
     mask,
-    x: (sx / best.length + 0.5) / FIND_SCALE,
-    y: (sy / best.length + 0.5) / FIND_SCALE,
+    x: (sx / best.length + 0.5) / scale,
+    y: (sy / best.length + 0.5) / scale,
     // Big enough to cover the whole hole, even while it's only half open.
-    radius: (Math.max(maxX - minX, maxY - minY) / 2 + 1 + GROW) / FIND_SCALE
+    radius: (Math.max(maxX - minX, maxY - minY) / 2 + 1 + GROW) / scale
   };
 }

@@ -3,9 +3,9 @@
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
 // white in the eye's solid black pupil, warped to fill it.
 //
-// The eye is the animation in eye-opening.png (an animated PNG, played frame
-// by frame by eye-frames.js), with the pupil drawn into the see-through hole
-// in each frame. If that file is missing, a hand-drawn eye is drawn instead.
+// The eye is the animation in images/eye-animation.png (an animated PNG,
+// played frame by frame by eye-frames.js), with the pupil drawn into the
+// see-through hole in each frame. If that file is missing, a hand-drawn eye is drawn instead.
 // 3 seconds after the eye is fully open, the page glitches back to the share
 // page (or, in the projector window, to the Answers page).
 //
@@ -15,7 +15,7 @@ import { glitchOut } from './glitch-out.js';
 import { isProjector } from './projector-screen.js';
 import { openAnimation, findPupil } from './eye-frames.js';
 
-const ANIMATION_URL = 'eye-opening.png';
+const ANIMATION_URL = 'images/eye-animation.png';
 const LOAD_TIMEOUT_MS = 4000; // if the animation takes longer to load, draw the eye instead
 
 const GLITCH_IN_MS = 500;   // the page arrives glitching, then settles
@@ -128,7 +128,7 @@ let pupil = null;       // where the pupil hole is in that frame
 
 function sizeCanvases() {
   if (anim) {
-    // The animation covers the window, scaled to fit, like its 1920x1080 design.
+    // The animation covers the window, scaled to fit (it keeps its shape).
     W = window.innerWidth;
     H = window.innerHeight;
   } else {
