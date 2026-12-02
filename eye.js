@@ -1,28 +1,38 @@
-// Eye page: a sketchy eye slowly opens over "DO YOU TRUST ME?" repeated in
-// rows and columns across the page, with random spots of it glitching. The
+// Eye page: an eye opens over "DO YOU TRUST ME?" repeated in rows and
+// columns across the page, with the page glitching hard all the while. The
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
-// white in its solid black pupil, warped to fill the circle. Drawn with
-// wobbly, hand-drawn lines. 3 seconds after the eye is fully open, the page
-// glitches back to the share page (or, in the projector window, to the
-// Answers page).
+// white in the eye's solid black pupil, warped to fill it.
+//
+// The eye is the animation in eye-opening.png (an animated PNG, played frame
+// by frame by eye-frames.js), with the pupil drawn into the see-through hole
+// in each frame. If that file is missing, a hand-drawn eye is drawn instead.
+// 3 seconds after the eye is fully open, the page glitches back to the share
+// page (or, in the projector window, to the Answers page).
 //
 // Needs storage.js loaded first (for loadAnswers).
 
 import { glitchOut } from './glitch-out.js';
 import { isProjector } from './projector-screen.js';
+import { openAnimation, findPupil } from './eye-frames.js';
+
+const ANIMATION_URL = 'eye-opening.png';
+const LOAD_TIMEOUT_MS = 4000; // if the animation takes longer to load, draw the eye instead
 
 const GLITCH_IN_MS = 500;   // the page arrives glitching, then settles
-const STEP_MS = 60;         // the glitch changes this often
-const BOIL_MS = 120;        // how often the lines are re-drawn
-// The eye opens in two steps: a crack, a pause, then slowly all the way.
+const STEP_MS = 60;         // glitches change this often
+const BOIL_MS = 120;        // how often the hand-drawn lines and the scrawl are re-drawn
+const BACK_AFTER_MS = 3000; // once fully open, the eye stays this long before going back
+// The hand-drawn eye opens in two steps: a crack, a pause, then slowly all the way.
 const CRACK_MS = 900;
 const PAUSE_MS = 600;
 const OPEN_MS = 3000;
 const CRACK = 0.12;         // how open the crack is
-const BACK_AFTER_MS = 3000; // once fully open, the eye stays this long before going back
 
 const TAU = Math.PI * 2;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const between = (min, max) => min + Math.random() * (max - min);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- The grabbed answer ----
 
@@ -94,99 +104,46 @@ function randomGenerator(seed) {
   };
 }
 
-// ---- Size ----
+// ---- Canvases ----
+// The eye is drawn on its own layer first (eyeLayer), so glitch bursts can
+// slice it up and split its colours when it's copied onto the page.
 
-const ctx = canvas.getContext('2d');
-let W = 0; // eye canvas size in CSS pixels
+const screenCtx = canvas.getContext('2d');
+const makeLayer = () => {
+  const layer = document.createElement('canvas');
+  return { canvas: layer, ctx: layer.getContext('2d') };
+};
+const eyeLayer = makeLayer();
+const pupilLayer = makeLayer();
+const tintRed = makeLayer();
+const tintCyan = makeLayer();
+let ctx = eyeLayer.ctx; // all eye drawing goes here
+let W = 0;              // canvas size in CSS pixels
 let H = 0;
+let ratio = 1;
 
-function resize() {
-  W = Math.min(window.innerWidth * 0.85, 680);
-  H = W * 0.62;
-  const ratio = window.devicePixelRatio || 1;
+let anim = null;        // the eye-opening animation, once loaded (eye-frames.js)
+let frameImage = null;  // its current frame
+let pupil = null;       // where the pupil hole is in that frame
+
+function sizeCanvases() {
+  if (anim) {
+    // The animation covers the window, scaled to fit, like its 1920x1080 design.
+    W = window.innerWidth;
+    H = window.innerHeight;
+  } else {
+    W = Math.min(window.innerWidth * 0.85, 680);
+    H = W * 0.62;
+  }
+  ratio = window.devicePixelRatio || 1;
   canvas.style.width = `${W}px`;
   canvas.style.height = `${H}px`;
-  canvas.width = Math.round(W * ratio);
-  canvas.height = Math.round(H * ratio);
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  for (const target of [canvas, eyeLayer.canvas, pupilLayer.canvas, tintRed.canvas, tintCyan.canvas]) {
+    target.width = Math.round(W * ratio);
+    target.height = Math.round(H * ratio);
+  }
+  for (const c of [screenCtx, eyeLayer.ctx, pupilLayer.ctx]) c.setTransform(ratio, 0, 0, ratio, 0, 0);
   pupilText.key = null; // redraw the scrawl at the new size
-  fillLines();
-}
-
-// ---- A shaky pen ----
-
-function makePen(boil) {
-  let strokeId = 0;
-  const shake = W * 0.004;
-
-  function trace(points) {
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length - 1; i++) {
-      const mid = { x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2 };
-      ctx.quadraticCurveTo(points[i].x, points[i].y, mid.x, mid.y);
-    }
-    const last = points[points.length - 1];
-    ctx.lineTo(last.x, last.y);
-  }
-
-  return {
-    // A wobbly line, drawn twice like a quick sketch.
-    line(points, { closed = false, width = 1 } = {}) {
-      const id = strokeId++;
-      const path = closed ? [...points, points[0], points[1]] : points;
-      for (let pass = 0; pass < 2; pass++) {
-        const random = randomGenerator(seedFrom(boil, id, pass));
-        const phaseX = random() * TAU;
-        const phaseY = random() * TAU;
-        const waveX = 1 + random() * 2.5;
-        const waveY = 1 + random() * 2.5;
-        const shiftX = (random() - 0.5) * shake * 2;
-        const shiftY = (random() - 0.5) * shake * 2;
-        const wobbly = path.map(({ x, y }, i) => {
-          const t = i / (path.length - 1);
-          return {
-            x: x + shiftX + shake * Math.sin(waveX * t * TAU + phaseX),
-            y: y + shiftY + shake * Math.sin(waveY * t * TAU + phaseY)
-          };
-        });
-        ctx.lineWidth = W * 0.0075 * width * (pass ? 0.55 : 1) * (0.85 + random() * 0.3);
-        ctx.globalAlpha = pass ? 0.8 : 1;
-        trace(wobbly);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
-  };
-}
-
-// ---- The eye's shape ----
-// x from -1 (left corner) to 1 (right corner); `open` from 0 to 1.
-
-const halfWidth = () => W * 0.46;
-const halfHeight = () => W * 0.2;
-
-function lidCurves(open, steps = 40) {
-  const cx = W / 2;
-  const cy = H / 2;
-  const upper = [];
-  const lower = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = -1 + (2 * i) / steps;
-    const bulge = (1 - t * t) ** 0.8;
-    const closedY = cy + halfHeight() * 0.22 * (1 - t * t); // a closed eye curves down a little
-    const x = cx + t * halfWidth();
-    upper.push({ x, y: closedY + (cy - halfHeight() * bulge - closedY) * open });
-    lower.push({ x, y: closedY + (cy + halfHeight() * 0.8 * bulge - closedY) * open });
-  }
-  return { upper, lower };
-}
-
-function circle(cx, cy, r, steps = 36) {
-  return Array.from({ length: steps }, (_, i) => {
-    const a = (i / steps) * TAU;
-    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  });
 }
 
 // ---- The answer scrawled in the pupil ----
@@ -197,7 +154,6 @@ function circle(cx, cy, r, steps = 36) {
 const pupilText = { canvas: document.createElement('canvas'), key: null };
 
 function scrawl(radius, boil) {
-  const ratio = window.devicePixelRatio || 1;
   const key = `${radius}|${boil}|${ratio}`;
   if (pupilText.key === key) return pupilText.canvas;
   pupilText.key = key;
@@ -246,7 +202,7 @@ function scrawl(radius, boil) {
       p.translate(x + widths[k] / 2, (random() - 0.5) * height * 0.25);
       p.rotate((random() - 0.5) * 0.45);
       p.fillText(ch, -widths[k] / 2, 0);
-      p.lineWidth = 0.6;
+      p.lineWidth = Math.max(0.6, radius * 0.006);
       p.strokeText(ch, -widths[k] / 2 + (random() - 0.5) * 1.5, (random() - 0.5) * 1.5); // scrawled twice
       p.restore();
       x += widths[k];
@@ -257,7 +213,128 @@ function scrawl(radius, boil) {
   return c;
 }
 
-// ---- Drawing ----
+// ---- The animated eye ----
+
+function drawAnimatedEye(boil) {
+  if (!frameImage) return;
+  const scale = Math.min(W / anim.width, H / anim.height);
+  const width = anim.width * scale;
+  const height = anim.height * scale;
+  const left = (W - width) / 2;
+  const top = (H - height) / 2;
+
+  // Behind the frame: the black pupil with the answer, cut to the hole.
+  if (pupil) {
+    const p = pupilLayer.ctx;
+    const r = Math.round(pupil.radius * scale);
+    const x = left + pupil.x * scale;
+    const y = top + pupil.y * scale;
+    p.clearRect(0, 0, W, H);
+    p.globalCompositeOperation = 'source-over';
+    p.fillStyle = 'black';
+    p.fillRect(x - r, y - r, r * 2, r * 2);
+    p.drawImage(scrawl(r, Math.floor(boil / 2)), x - r, y - r, r * 2, r * 2);
+    p.globalCompositeOperation = 'destination-in';
+    p.drawImage(pupil.mask, left, top, width, height);
+    p.globalCompositeOperation = 'source-over';
+    ctx.drawImage(pupilLayer.canvas, 0, 0, W, H);
+  }
+
+  ctx.drawImage(frameImage, left, top, width, height);
+}
+
+function showFrame(image) {
+  if (frameImage) frameImage.close();
+  frameImage = image;
+  pupil = findPupil(image, anim.width, anim.height);
+}
+
+// Plays the animation once, holds its last frame, then goes back.
+async function playAnimation() {
+  await sleep(reduceMotion ? 0 : GLITCH_IN_MS);
+  const first = reduceMotion ? anim.frameCount - 1 : 0; // less motion: just the open eye
+  for (let i = first; i < anim.frameCount; i++) {
+    const startedAt = performance.now();
+    const { image, durationMs } = await anim.frame(i);
+    showFrame(image);
+    if (i < anim.frameCount - 1) await sleep(Math.max(0, durationMs - (performance.now() - startedAt)));
+  }
+  goBack(BACK_AFTER_MS);
+}
+
+// ---- The hand-drawn eye (when there's no animation file) ----
+
+function makePen(boil) {
+  let strokeId = 0;
+  const shake = W * 0.004;
+
+  function trace(points) {
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length - 1; i++) {
+      const mid = { x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2 };
+      ctx.quadraticCurveTo(points[i].x, points[i].y, mid.x, mid.y);
+    }
+    const last = points[points.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+
+  return {
+    // A wobbly line, drawn twice like a quick sketch.
+    line(points, { closed = false, width = 1 } = {}) {
+      const id = strokeId++;
+      const path = closed ? [...points, points[0], points[1]] : points;
+      for (let pass = 0; pass < 2; pass++) {
+        const random = randomGenerator(seedFrom(boil, id, pass));
+        const phaseX = random() * TAU;
+        const phaseY = random() * TAU;
+        const waveX = 1 + random() * 2.5;
+        const waveY = 1 + random() * 2.5;
+        const shiftX = (random() - 0.5) * shake * 2;
+        const shiftY = (random() - 0.5) * shake * 2;
+        const wobbly = path.map(({ x, y }, i) => {
+          const t = i / (path.length - 1);
+          return {
+            x: x + shiftX + shake * Math.sin(waveX * t * TAU + phaseX),
+            y: y + shiftY + shake * Math.sin(waveY * t * TAU + phaseY)
+          };
+        });
+        ctx.lineWidth = W * 0.0075 * width * (pass ? 0.55 : 1) * (0.85 + random() * 0.3);
+        ctx.globalAlpha = pass ? 0.8 : 1;
+        trace(wobbly);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  };
+}
+
+// x from -1 (left corner) to 1 (right corner); `open` from 0 to 1.
+const halfWidth = () => W * 0.46;
+const halfHeight = () => W * 0.2;
+
+function lidCurves(open, steps = 40) {
+  const cx = W / 2;
+  const cy = H / 2;
+  const upper = [];
+  const lower = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = -1 + (2 * i) / steps;
+    const bulge = (1 - t * t) ** 0.8;
+    const closedY = cy + halfHeight() * 0.22 * (1 - t * t); // a closed eye curves down a little
+    const x = cx + t * halfWidth();
+    upper.push({ x, y: closedY + (cy - halfHeight() * bulge - closedY) * open });
+    lower.push({ x, y: closedY + (cy + halfHeight() * 0.8 * bulge - closedY) * open });
+  }
+  return { upper, lower };
+}
+
+function circle(cx, cy, r, steps = 36) {
+  return Array.from({ length: steps }, (_, i) => {
+    const a = (i / steps) * TAU;
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  });
+}
 
 function opennessAt(t) {
   if (reduceMotion) return 1;
@@ -269,16 +346,13 @@ function opennessAt(t) {
   return CRACK + (1 - CRACK) * ease(u);
 }
 
-function draw(now) {
-  const t = now - start - GLITCH_IN_MS;
-  const open = opennessAt(t);
-  const boil = reduceMotion ? 0 : Math.floor(now / BOIL_MS);
+function drawDrawnEye(now, boil) {
+  const open = opennessAt(now - start - GLITCH_IN_MS);
   const pen = makePen(boil);
   const { upper, lower } = lidCurves(open);
   const cx = W / 2;
   const cy = H / 2;
 
-  ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = 'black';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -336,47 +410,126 @@ function draw(now) {
     const length = halfHeight() * (0.22 + 0.12 * open);
     pen.line([p, { x: p.x + Math.sin(lean) * length, y: p.y - Math.cos(lean) * length * (0.4 + 0.6 * open) }], { width: 0.8 });
   }
+}
 
+// ---- Glitch bursts on the eye ----
+// Every few seconds the eye breaks up for a moment: it splits into red and
+// cyan copies, slices of it jump sideways, and it jolts out of place.
+
+const EYE_BURST_GAP_MS = [1200, 3500];
+const EYE_BURST_MS = [120, 450];
+const eyeBurst = { until: 0, next: performance.now() + GLITCH_IN_MS + between(...EYE_BURST_GAP_MS), step: -1, roll: null };
+
+function eyeBursting(now) {
+  if (reduceMotion) return false;
+  if (now >= eyeBurst.until && now >= eyeBurst.next) {
+    eyeBurst.until = now + between(...EYE_BURST_MS);
+    eyeBurst.next = eyeBurst.until + between(...EYE_BURST_GAP_MS);
+  }
+  if (now >= eyeBurst.until) return false;
+  const step = Math.floor(now / STEP_MS);
+  if (step !== eyeBurst.step) {
+    // New random values each glitch step.
+    eyeBurst.step = step;
+    const slices = [];
+    for (let y = 0; y < H;) {
+      const h = between(H * 0.02, H * 0.12);
+      slices.push({ y, h, shift: Math.random() < 0.55 ? between(-1, 1) * W * 0.15 : 0 });
+      y += h;
+    }
+    eyeBurst.roll = { slices, split: between(10, 34), jumpX: between(-1, 1) * W * 0.03, jumpY: between(-1, 1) * H * 0.03 };
+  }
+  return true;
+}
+
+function tinted(target, color) {
+  const c = target.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'copy';
+  c.drawImage(eyeLayer.canvas, 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = color;
+  c.fillRect(0, 0, target.canvas.width, target.canvas.height);
+  c.globalCompositeOperation = 'source-over';
+  return target.canvas;
+}
+
+// Copies the eye layer onto the page, broken up during a burst.
+function showEye(now) {
+  screenCtx.clearRect(0, 0, W, H);
+  if (!eyeBursting(now)) {
+    screenCtx.drawImage(eyeLayer.canvas, 0, 0, W, H);
+    return;
+  }
+  const { slices, split, jumpX, jumpY } = eyeBurst.roll;
+  screenCtx.globalAlpha = 0.85;
+  screenCtx.drawImage(tinted(tintRed, 'rgb(255, 0, 90)'), -split + jumpX, jumpY, W, H);
+  screenCtx.drawImage(tinted(tintCyan, 'rgb(0, 230, 255)'), split + jumpX, jumpY, W, H);
+  screenCtx.globalAlpha = 1;
+  for (const { y, h, shift } of slices) {
+    const sh = Math.min(h, H - y);
+    screenCtx.drawImage(eyeLayer.canvas, 0, y * ratio, W * ratio, sh * ratio, shift + jumpX, y + jumpY, W, sh);
+  }
+}
+
+// ---- Drawing ----
+
+function draw(now) {
+  const boil = reduceMotion ? 0 : Math.floor(now / BOIL_MS);
+  ctx.clearRect(0, 0, W, H);
+  if (anim) drawAnimatedEye(boil);
+  else drawDrawnEye(now, boil);
+  showEye(now);
   requestAnimationFrame(draw);
 }
 
-// ---- Sporadic glitches in the grid ----
-// A few random spots are always glitching, each for a moment: a phrase
-// jumps sideways, splits into red and cyan, scrambles its letters, or flips
-// to white on black; now and then a whole row slides. Only small areas ever
-// flip, so the page never flashes as a whole.
+// ---- Glitches in the grid ----
+// Many random spots are always glitching, each for a moment: a phrase jumps
+// far sideways, splits into red and cyan, scrambles its letters, flips to
+// white on black, stretches, skews, jumps, or leaves ghost copies; whole
+// rows slide across the page or flip. Every few seconds the whole page
+// jolts too. Only small areas ever flip, so the page never flashes as a whole.
 
 const PHRASE = 'DO YOU TRUST ME?';
 const GRID_STEP_MS = 70;              // the grid changes this often
-const GRID_START_CHANCE = 0.6;        // chance each step of a new glitch starting
-const GRID_GLITCH_MS = [80, 450];     // how long one lasts
-const GRID_MAX_GLITCHES = 7;          // at most this many at once
+const GRID_START_CHANCE = 0.9;        // chance each step of new glitches starting
+const GRID_GLITCH_MS = [100, 800];    // how long one lasts
+const GRID_MAX_GLITCHES = 16;         // at most this many at once
+const ROW_CHANCE = 0.25;              // share of glitches that move a whole row
 const SCRAMBLE = '█▓▒░#@%&?!/<>*';
-const PHRASE_EFFECTS = ['shift', 'split', 'scramble', 'invert', 'shift-split'];
+const PHRASE_EFFECTS = ['shift', 'split', 'scramble', 'invert', 'shift-split', 'stretch', 'skew', 'jump', 'ghost', 'scramble-split'];
+const ROW_EFFECTS = ['row', 'row', 'row-stretch', 'row-invert'];
+
+const JOLT_GAP_MS = [1500, 4000];     // the whole page jolts this often...
+const JOLT_MS = [150, 400];           // ...for this long
 
 const gridGlitches = new Set();
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const between = (min, max) => min + Math.random() * (max - min);
+const jolt = { until: 0, next: performance.now() + GLITCH_IN_MS + between(...JOLT_GAP_MS), active: false };
 
 function scrambled() {
-  return Array.from(PHRASE, (ch) => (ch !== ' ' && Math.random() < 0.4 ? pick(SCRAMBLE) : ch)).join('');
+  return Array.from(PHRASE, (ch) => (ch !== ' ' && Math.random() < 0.6 ? pick(SCRAMBLE) : ch)).join('');
 }
 
-function applyGlitch(glitch) {
-  const { el, effect } = glitch;
-  if (effect.includes('shift')) {
-    el.style.transform = `translateX(${between(-1, 1) * (effect === 'row' ? 80 : 40)}px)`;
+const colourSplit = (d) => `${-d}px 0 rgba(255, 0, 90, 0.85), ${d}px 0 rgba(0, 220, 255, 0.85)`;
+
+function applyGlitch({ el, effect }) {
+  const moves = [];
+  if (effect.includes('shift')) moves.push(`translateX(${between(-1, 1) * 160}px)`);
+  if (effect.startsWith('row')) moves.push(`translateX(${between(-1, 1) * 320}px)`);
+  if (effect === 'jump') moves.push(`translate(${between(-1, 1) * 40}px, ${between(-1, 1) * 30}px)`);
+  if (effect.includes('stretch')) moves.push(`scaleX(${between(1.6, 3)})`);
+  if (effect === 'skew') moves.push(`skewX(${between(-1, 1) * 35}deg)`);
+  el.style.transform = moves.join(' ');
+
+  if (effect.includes('split')) el.style.textShadow = colourSplit(between(6, 20));
+  if (effect === 'ghost') {
+    el.style.textShadow = `${between(-1, 1) * 80}px 0 rgba(0, 0, 0, 0.45), ${between(-1, 1) * 160}px 0 rgba(0, 0, 0, 0.25)`;
   }
-  if (effect.includes('split')) {
-    const d = between(2, 6);
-    el.style.textShadow = `${-d}px 0 rgba(255, 0, 90, 0.85), ${d}px 0 rgba(0, 220, 255, 0.85)`;
-  }
-  if (effect === 'scramble') el.textContent = scrambled();
-  if (effect === 'invert') {
+  if (effect.includes('scramble')) el.textContent = scrambled();
+  if (effect.includes('invert')) {
     el.style.background = 'black';
     el.style.color = 'white';
   }
-  if (effect === 'row') el.style.transform = `translateX(${between(-1, 1) * 80}px)`;
 }
 
 function clearGlitch({ el, effect }) {
@@ -384,7 +537,7 @@ function clearGlitch({ el, effect }) {
   el.style.textShadow = '';
   el.style.background = '';
   el.style.color = '';
-  if (effect === 'scramble') el.textContent = PHRASE;
+  if (effect.includes('scramble')) el.textContent = PHRASE;
   delete el.dataset.glitching;
 }
 
@@ -392,13 +545,32 @@ function startGridGlitch(now) {
   const rows = linesBox.children;
   if (!rows.length) return;
   const row = rows[Math.floor(Math.random() * rows.length)];
-  const wholeRow = Math.random() < 0.15;
+  const wholeRow = Math.random() < ROW_CHANCE;
   const el = wholeRow ? row : pick(row.children);
   if (!el || el.dataset.glitching) return;
   el.dataset.glitching = '';
-  const glitch = { el, effect: wholeRow ? 'row' : pick(PHRASE_EFFECTS), until: now + between(...GRID_GLITCH_MS) };
+  const glitch = { el, effect: pick(wholeRow ? ROW_EFFECTS : PHRASE_EFFECTS), until: now + between(...GRID_GLITCH_MS) };
   applyGlitch(glitch);
   gridGlitches.add(glitch);
+}
+
+// The whole page jolts: the grid shakes and splits, and the eye breaks up.
+function stepJolt(now) {
+  if (now >= jolt.next && now >= jolt.until) {
+    jolt.until = now + between(...JOLT_MS);
+    jolt.next = jolt.until + between(...JOLT_GAP_MS);
+    eyeBurst.until = Math.max(eyeBurst.until, jolt.until);
+  }
+  if (now < jolt.until) {
+    jolt.active = true;
+    linesBox.style.transform =
+      `translate(${between(-1, 1) * 40}px, ${between(-1, 1) * 14}px) skewX(${between(-1, 1) * 6}deg)`;
+    linesBox.style.textShadow = colourSplit(between(6, 16));
+  } else if (jolt.active) {
+    jolt.active = false;
+    linesBox.style.transform = '';
+    linesBox.style.textShadow = '';
+  }
 }
 
 function stepGrid() {
@@ -407,17 +579,18 @@ function stepGrid() {
     if (now >= glitch.until || !glitch.el.isConnected) {
       clearGlitch(glitch);
       gridGlitches.delete(glitch);
-    } else if (glitch.effect === 'scramble' || Math.random() < 0.3) {
+    } else if (glitch.effect.includes('scramble') || Math.random() < 0.35) {
       applyGlitch(glitch); // keeps changing while it lasts
     }
   }
   while (gridGlitches.size < GRID_MAX_GLITCHES && Math.random() < GRID_START_CHANCE) {
     startGridGlitch(now);
-    if (Math.random() < 0.5) break;
+    if (Math.random() < 0.35) break;
   }
+  if (now > start + GLITCH_IN_MS) stepJolt(now);
 }
 
-// ---- Arriving: a short glitch, then the eye opens ----
+// ---- Arriving: a short, strong glitch ----
 
 function glitchIn() {
   if (reduceMotion) return;
@@ -430,29 +603,41 @@ function glitchIn() {
       canvas.style.transform = '';
       return;
     }
-    const jump = () => (Math.random() - 0.5) * 24;
-    const split = 3 + Math.random() * 8;
+    const jump = () => (Math.random() - 0.5) * 80;
     linesBox.style.transform = `translate(${jump()}px, ${jump() / 3}px)`;
-    linesBox.style.textShadow = `${-split}px 0 rgba(255, 0, 90, 0.85), ${split}px 0 rgba(0, 220, 255, 0.85)`;
+    linesBox.style.textShadow = colourSplit(between(8, 24));
     canvas.style.transform = `translate(calc(-50% + ${jump()}px), calc(-50% + ${jump() / 3}px))`;
   }, STEP_MS);
 }
 
 // ---- Going back to the share page ----
 
-function goBackLater() {
-  const openedAt = reduceMotion ? 0 : GLITCH_IN_MS + CRACK_MS + PAUSE_MS + OPEN_MS;
+function goBack(afterMs) {
   // Replaces this page in the history, so Back doesn't return to the eye.
   // The projector window goes back to the Answers page; the share page is
   // on the other screen (projector-screen.js).
   const next = isProjector ? 'answers.html' : 'index.html';
-  setTimeout(() => glitchOut(next, { replace: true }), openedAt + BACK_AFTER_MS);
+  setTimeout(() => glitchOut(next, { replace: true }), afterMs);
 }
 
+// ---- Start ----
+
 const start = performance.now();
-resize();
-window.addEventListener('resize', resize);
+fillLines();
 glitchIn();
 if (!reduceMotion) setInterval(stepGrid, GRID_STEP_MS); // people who ask for less motion get a still grid
+
+anim = await Promise.race([openAnimation(ANIMATION_URL), sleep(LOAD_TIMEOUT_MS).then(() => null)]);
+sizeCanvases();
+window.addEventListener('resize', () => {
+  sizeCanvases();
+  fillLines();
+});
 requestAnimationFrame(draw);
-goBackLater();
+if (anim) {
+  playAnimation();
+} else {
+  // The hand-drawn eye is fully open after its crack, pause and opening.
+  const openedAt = reduceMotion ? 0 : GLITCH_IN_MS + CRACK_MS + PAUSE_MS + OPEN_MS;
+  goBack(Math.max(0, openedAt - (performance.now() - start)) + BACK_AFTER_MS);
+}
