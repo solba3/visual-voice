@@ -1,7 +1,9 @@
 // Answers page: grabbing answers with your hands.
 //
 // filter.js runs MediaPipe's Hand Landmarker on camera frames and passes the
-// result here. Each hand gets a cursor. Only a deliberate grab counts:
+// result here. Each hand gets a cursor, and the answer a hand aims at is
+// taken over by a white pixel glitch (both drawn by hand-glitch.js). Only a
+// deliberate grab counts:
 //   1. Aim: hold an open hand over an answer, steadily open for a moment.
 //      The answer stops drifting while the open hand is over it.
 //   2. Grab: close the hand into a fist quickly (from open to every finger
@@ -15,6 +17,7 @@
 
 import { canvasToWindow } from './view.js';
 import { glitchToEye } from './grab-transition.js';
+import { updateHandGlitch } from './hand-glitch.js';
 
 // Hand landmark numbers in MediaPipe's hand model.
 const WRIST = 0;
@@ -44,7 +47,6 @@ const HOVER_MARGIN = 20;      // px around an answer that still count as over it
 const NEAR_MARGIN = 60;       // px: closing a hand moves its centre a little; still counts as on the same answer
 
 const hands = new Map(); // by "Left" / "Right"
-const cursorLayer = document.getElementById('hand-cursors');
 
 const distance3d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 const middleValue = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -64,17 +66,18 @@ function answerAt(x, y, margin = HOVER_MARGIN) {
 function handFor(label) {
   let hand = hands.get(label);
   if (!hand) {
-    const cursor = document.createElement('div');
-    cursor.className = 'hand-cursor';
-    cursorLayer.appendChild(cursor);
-    hand = { cursor, readings: [], target: null, aiming: false, aimStart: 0, lastOpenAt: -Infinity, closedSince: null, lastSeenAt: 0 };
+    hand = {
+      x: 0, y: 0, visible: false, closed: false, // where the cursor is drawn
+      readings: [], target: null, targetFrom: null, aiming: false,
+      aimStart: 0, lastOpenAt: -Infinity, closedSince: null, lastSeenAt: 0
+    };
     hands.set(label, hand);
   }
   return hand;
 }
 
 function forget(hand) {
-  hand.cursor.hidden = true;
+  hand.visible = false;
   hand.readings = [];
   hand.target = null;
   hand.aiming = false;
@@ -116,9 +119,7 @@ export function updateHands(result, canvas, now) {
     const palmPoints = [WRIST, ...KNUCKLES].map((k) => landmarks[k]);
     const x = toWindow.x((palmPoints.reduce((sum, p) => sum + p.x, 0) / palmPoints.length) * canvas.width);
     const y = toWindow.y((palmPoints.reduce((sum, p) => sum + p.y, 0) / palmPoints.length) * canvas.height);
-    hand.cursor.style.transform = `translate(${x}px, ${y}px)`;
-    hand.cursor.classList.toggle('closed', closed);
-    hand.cursor.hidden = false;
+    Object.assign(hand, { x, y, closed, visible: true });
 
     if (closed) {
       if (hand.closedSince === null) hand.closedSince = now;
@@ -136,7 +137,9 @@ export function updateHands(result, canvas, now) {
       hand.closedSince = null;
       const keep = hand.aiming && hand.target && isOver(hand.target, x, y, NEAR_MARGIN);
       if (!keep) {
-        hand.target = open ? answerAt(x, y) : null;
+        const under = open ? answerAt(x, y) : null;
+        if (under !== hand.target) hand.targetFrom = { x, y }; // the glitch spreads from where the hand came in
+        hand.target = under;
         hand.aimStart = now;
       }
       hand.aiming = Boolean(hand.target);
@@ -155,15 +158,20 @@ export function updateHands(result, canvas, now) {
   // their aim; after longer, they're forgotten.
   for (const [label, hand] of hands) {
     if (seen.has(label)) continue;
-    hand.cursor.hidden = true;
+    hand.visible = false;
     if (now - hand.lastSeenAt > LOST_MS) forget(hand);
   }
 
-  // Answers under an aiming hand hold still (answers.js skips them).
-  const held = new Set([...hands.values()].map((hand) => hand.target).filter(Boolean));
+  // Answers under an aiming hand hold still (answers.js skips them), and
+  // the glitch takes them over.
+  const held = new Map();
+  for (const hand of hands.values()) {
+    if (hand.target && !held.has(hand.target)) held.set(hand.target, hand.targetFrom || { x: hand.x, y: hand.y });
+  }
   for (const answer of document.querySelectorAll('.answer')) {
     answer.classList.toggle('grab-target', held.has(answer));
   }
+  updateHandGlitch([...hands.values()].filter((hand) => hand.visible), held);
 }
 
 function grab(answer) {
