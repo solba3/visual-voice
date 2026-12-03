@@ -21,12 +21,6 @@
     opacity: 0;
 }
 
-/* Buttons stay above the answers. */
-#start {
-    position: relative;
-    z-index: 2;
-}
-
 body {
       margin: 0;
       height: 100vh;
@@ -52,13 +46,6 @@ body {
 
     #empty {
       text-align: center;
-    }
-
-    #clear {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 2;
     }
 
 /* ---- Camcorder frame that glitches in around the face (camera-frame.js) ----

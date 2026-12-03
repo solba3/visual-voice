@@ -76,15 +76,6 @@ function step(time) {
   frameId = requestAnimationFrame(step);
 }
 
-document.getElementById('clear').addEventListener('click', () => {
-  if (!confirm('Delete all answers saved in this browser?')) return;
-  clearAnswers();
-  if (frameId !== null) cancelAnimationFrame(frameId);
-  floaters.forEach((f) => f.el.remove());
-  floaters = [];
-  emptyMessage.hidden = false;
-});
-
 showAnswers();
 // People who ask their system for less motion get the random spots without the drifting.
 if (!reduceMotion && floaters.length > 0) {
