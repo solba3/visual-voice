@@ -18,6 +18,7 @@ import { glitchOut } from './glitch-out.js';
 import { isProjector } from './projector-screen.js';
 import { openAnimation, findPupil } from './eye-frames.js';
 import { startEyeCamera, drawFace } from './eye-camera.js';
+import { colourSplit, pickColours, startColourBars, drawColourBars, burstColourBars } from './colour-bars.js';
 
 const ANIMATION_URL = 'images/eye-animation-red.png'; // the Answers page downloads it in advance
 const LOAD_TIMEOUT_MS = 10000; // if the animation takes longer to load, draw the eye instead
@@ -164,8 +165,8 @@ const makeLayer = () => {
 };
 const eyeLayer = makeLayer();
 const pupilLayer = makeLayer();
-const tintRed = makeLayer();
-const tintCyan = makeLayer();
+const tintA = makeLayer(); // coloured copies of the eye for glitch bursts
+const tintB = makeLayer();
 let ctx = eyeLayer.ctx; // all eye drawing goes here
 let W = 0;              // canvas size in CSS pixels
 let H = 0;
@@ -187,7 +188,7 @@ function sizeCanvases() {
   ratio = window.devicePixelRatio || 1;
   canvas.style.width = `${W}px`;
   canvas.style.height = `${H}px`;
-  for (const target of [canvas, eyeLayer.canvas, pupilLayer.canvas, tintRed.canvas, tintCyan.canvas]) {
+  for (const target of [canvas, eyeLayer.canvas, pupilLayer.canvas, tintA.canvas, tintB.canvas]) {
     target.width = Math.round(W * ratio);
     target.height = Math.round(H * ratio);
   }
@@ -482,8 +483,9 @@ function drawDrawnEye(now, boil) {
 }
 
 // ---- Glitch bursts on the eye ----
-// Every few seconds the eye breaks up for a moment: it splits into red and
-// cyan copies, slices of it jump sideways, and it jolts out of place.
+// Every few seconds the eye breaks up for a moment: it splits into copies
+// in two SMPTE colours, slices of it jump sideways, it jolts out of place,
+// and colour-bar clusters flash over it (colour-bars.js).
 
 const EYE_BURST_GAP_MS = [1200, 3500];
 const EYE_BURST_MS = [120, 450];
@@ -494,6 +496,7 @@ function eyeBursting(now) {
   if (now >= eyeBurst.until && now >= eyeBurst.next) {
     eyeBurst.until = now + between(...EYE_BURST_MS);
     eyeBurst.next = eyeBurst.until + between(...EYE_BURST_GAP_MS);
+    burstColourBars(window.innerWidth / 2, window.innerHeight / 2, Math.min(window.innerWidth, 900) * 0.3, 2 + Math.floor(Math.random() * 3));
   }
   if (now >= eyeBurst.until) return false;
   const step = Math.floor(now / STEP_MS);
@@ -506,7 +509,14 @@ function eyeBursting(now) {
       slices.push({ y, h, shift: Math.random() < 0.55 ? between(-1, 1) * W * 0.15 : 0 });
       y += h;
     }
-    eyeBurst.roll = { slices, split: between(10, 34), jumpX: between(-1, 1) * W * 0.03, jumpY: between(-1, 1) * H * 0.03 };
+    eyeBurst.roll = {
+      slices,
+      split: between(10, 34),
+      splitY: Math.random() < 0.35 ? between(-1, 1) * 14 : 0,
+      colours: pickColours(2),
+      jumpX: between(-1, 1) * W * 0.03,
+      jumpY: between(-1, 1) * H * 0.03
+    };
   }
   return true;
 }
@@ -530,10 +540,10 @@ function showEye(now) {
     screenCtx.drawImage(eyeLayer.canvas, 0, 0, W, H);
     return;
   }
-  const { slices, split, jumpX, jumpY } = eyeBurst.roll;
+  const { slices, split, splitY, colours, jumpX, jumpY } = eyeBurst.roll;
   screenCtx.globalAlpha = 0.85;
-  screenCtx.drawImage(tinted(tintRed, 'rgb(255, 0, 90)'), -split + jumpX, jumpY, W, H);
-  screenCtx.drawImage(tinted(tintCyan, 'rgb(0, 230, 255)'), split + jumpX, jumpY, W, H);
+  screenCtx.drawImage(tinted(tintA, colours[0]), -split + jumpX, jumpY - splitY, W, H);
+  screenCtx.drawImage(tinted(tintB, colours[1]), split + jumpX, jumpY + splitY, W, H);
   screenCtx.globalAlpha = 1;
   for (const { y, h, shift } of slices) {
     const sh = Math.min(h, H - y);
@@ -549,14 +559,15 @@ function draw(now) {
   if (anim) drawAnimatedEye(boil);
   else drawDrawnEye(now, boil);
   showEye(now);
+  if (!reduceMotion) drawColourBars(now);
   requestAnimationFrame(draw);
 }
 
 // ---- Glitches in the grid ----
 // Many random spots are always glitching, each for a moment: a phrase jumps
-// far sideways, splits into red and cyan, scrambles its letters, flips to
+// far sideways, splits into SMPTE colours, scrambles its letters, flips to
 // white on black, stretches, skews, jumps, or leaves ghost copies; whole
-// rows slide across the page or flip. Every few seconds the whole page
+// rows slide across the page, flip, or turn into a solid colour bar. Every few seconds the whole page
 // jolts too. Only small areas ever flip, so the page never flashes as a whole.
 
 const PHRASE = 'DO YOU TRUST ME?';
@@ -567,7 +578,7 @@ const GRID_MAX_GLITCHES = 16;         // at most this many at once
 const ROW_CHANCE = 0.25;              // share of glitches that move a whole row
 const SCRAMBLE = '█▓▒░#@%&?!/<>*';
 const PHRASE_EFFECTS = ['shift', 'split', 'scramble', 'invert', 'shift-split', 'stretch', 'skew', 'jump', 'ghost', 'scramble-split'];
-const ROW_EFFECTS = ['row', 'row', 'row-stretch', 'row-invert'];
+const ROW_EFFECTS = ['row', 'row', 'row-stretch', 'row-invert', 'row-bar'];
 
 const JOLT_GAP_MS = [1500, 4000];     // the whole page jolts this often...
 const JOLT_MS = [150, 400];           // ...for this long
@@ -579,7 +590,6 @@ function scrambled() {
   return Array.from(PHRASE, (ch) => (ch !== ' ' && Math.random() < 0.6 ? pick(SCRAMBLE) : ch)).join('');
 }
 
-const colourSplit = (d) => `${-d}px 0 rgba(255, 0, 90, 0.85), ${d}px 0 rgba(0, 220, 255, 0.85)`;
 
 function applyGlitch({ el, effect }) {
   const moves = [];
@@ -598,6 +608,12 @@ function applyGlitch({ el, effect }) {
   if (effect.includes('invert')) {
     el.style.background = 'black';
     el.style.color = 'white';
+  }
+  if (effect === 'row-bar') {
+    // A solid SMPTE colour bar across the row, with dark or light text to suit.
+    const [colour] = pickColours(1);
+    el.style.background = colour;
+    el.style.color = ['#0000ff', '#ff0000', '#ff00ff'].includes(colour) ? 'white' : 'black';
   }
 }
 
@@ -629,6 +645,7 @@ function stepJolt(now) {
     jolt.until = now + between(...JOLT_MS);
     jolt.next = jolt.until + between(...JOLT_GAP_MS);
     eyeBurst.until = Math.max(eyeBurst.until, jolt.until);
+    burstColourBars(between(0, window.innerWidth), between(0, window.innerHeight), window.innerWidth * 0.3, 2);
   }
   if (now < jolt.until) {
     jolt.active = true;
@@ -703,6 +720,7 @@ window.addEventListener('resize', () => {
   sizeCanvases();
   fillLines();
 });
+if (!reduceMotion) startColourBars(document.getElementById('colour-bars'));
 requestAnimationFrame(draw);
 if (anim) {
   startEyeCamera(); // ready by the time the red pupil appears
