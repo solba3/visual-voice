@@ -1,5 +1,7 @@
-// Leaves the page with a glitch: the whole window shakes and splits into red
-// and cyan while white tears close over it, then the next page opens.
+// Leaves the page with a glitch: the whole window shakes and splits into
+// separate red, green and blue copies (which overlap into the other SMPTE
+// colour-bar colours: yellow, cyan and magenta) while white tears close
+// over it, then the next page opens.
 // Used when an answer is grabbed (grab-transition.js) and when the eye page
 // goes back to the share page (eye.js).
 
@@ -36,19 +38,23 @@ export function glitchOut(url, { replace = false } = {}) {
     return;
   }
 
-  // Red and cyan copies of the whole page, pulled apart.
+  // Red, green and blue copies of the whole page, pulled apart.
   document.body.insertAdjacentHTML('beforeend', `
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <filter id="glitch-split" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
         <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
         <feOffset id="glitch-red" in="red" result="redMoved"/>
-        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cyan"/>
-        <feOffset id="glitch-cyan" in="cyan" result="cyanMoved"/>
-        <feBlend in="redMoved" in2="cyanMoved" mode="screen"/>
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green"/>
+        <feOffset id="glitch-green" in="green" result="greenMoved"/>
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue"/>
+        <feOffset id="glitch-blue" in="blue" result="blueMoved"/>
+        <feBlend in="redMoved" in2="greenMoved" mode="screen" result="redGreen"/>
+        <feBlend in="redGreen" in2="blueMoved" mode="screen"/>
       </filter>
     </svg>`);
   const red = document.getElementById('glitch-red');
-  const cyan = document.getElementById('glitch-cyan');
+  const green = document.getElementById('glitch-green');
+  const blue = document.getElementById('glitch-blue');
   document.body.style.filter = 'url(#glitch-split)';
 
   // White tears spread down the screen, widening until they cover it.
@@ -70,7 +76,9 @@ export function glitchOut(url, { replace = false } = {}) {
     const split = strength * randomBetween(4, 18);
     red.setAttribute('dx', -split);
     red.setAttribute('dy', randomBetween(-2, 2) * strength);
-    cyan.setAttribute('dx', split);
+    green.setAttribute('dx', randomBetween(-0.5, 0.5) * split);
+    green.setAttribute('dy', randomBetween(-1, 1) * split * 0.4);
+    blue.setAttribute('dx', split);
     document.body.style.transform =
       `translate(${randomBetween(-1, 1) * strength * 14}px, ${randomBetween(-1, 1) * strength * 5}px)`;
 
