@@ -30,10 +30,16 @@ body {
 .trust-line {
     flex: none;
     margin: 0;
+    font-family: 'Noto Sans', sans-serif;
     font-size: 2em;
     font-weight: bold;
     line-height: 1.25;
     white-space: nowrap;
+}
+
+/* Not shown yet: phrases appear line by line while the eye opens (eye.js). */
+.trust-line.waiting {
+    visibility: hidden;
 }
 
 #eye {

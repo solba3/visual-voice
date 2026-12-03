@@ -3,7 +3,7 @@
 // The camera picture is drawn on a canvas that is mirrored and scaled to
 // cover the window (see answers-styles.css), so a point in its pixels lands
 // somewhere else on screen. Used to put the camera frame around the face
-// (glitch-face.js) and to find what a hand is over (hands.js).
+// (camera-frame.js) and to find what a hand is over (hands.js).
 
 export function canvasToWindow(canvas) {
   const shown = canvas.getBoundingClientRect();
