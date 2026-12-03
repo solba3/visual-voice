@@ -1,0 +1,15 @@
+# macOS folder settings
+.DS_Store
+
+# Windows thumbnail caches
+Thumbs.db
+desktop.ini
+
+# Editor settings
+.vscode/
+.idea/
+*.swp
+
+# Tools and local deployment settings
+node_modules/
+.vercel/
