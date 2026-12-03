@@ -61,8 +61,7 @@ canvas.setAttribute('aria-label', `An eye slowly opening, with your answer writt
 // ---- "DO YOU TRUST ME?" across the whole page ----
 // Rows of the phrase, each repeated past both sides of the window so the
 // columns line up and fill it; whatever doesn't fit is cut off at the edges.
-// The phrases start hidden and appear line by line, down each column, while
-// the eye opens (see "Appearing line by line" below).
+// The whole grid shows as soon as the page loads.
 
 const linesBox = document.getElementById('trust-lines');
 
@@ -76,7 +75,7 @@ function fillLines() {
   };
   const addPhrase = (row) => {
     const phrase = document.createElement('p');
-    phrase.className = 'trust-line waiting';
+    phrase.className = 'trust-line';
     phrase.textContent = 'DO YOU TRUST ME?';
     row.appendChild(phrase);
     return phrase;
@@ -92,47 +91,6 @@ function fillLines() {
 
   for (let i = 1; i < perRow; i++) addPhrase(firstRow);
   for (let r = 1; r < rows; r++) linesBox.appendChild(firstRow.cloneNode(true));
-  stepReveal(); // show the phrases that are already due
-}
-
-// ---- Appearing line by line ----
-// While the eye opens, the rows appear from top to bottom. Each column runs
-// a little ahead or behind the others, so the columns fill line by line on
-// their own. The last row appears as the eye finishes opening.
-
-const COLUMN_STAGGER = 0.12;           // columns start up to this share of the opening apart
-const reveal = { start: null, duration: 0, columnDelays: [], done: false, timer: null };
-
-function stepReveal() {
-  const waiting = linesBox.querySelectorAll('.trust-line.waiting');
-  if (reduceMotion || reveal.done) {
-    waiting.forEach((el) => el.classList.remove('waiting'));
-    return;
-  }
-  if (reveal.start === null) return;
-  const elapsed = performance.now() - reveal.start;
-  const rows = linesBox.children;
-  for (let r = 0; r < rows.length; r++) {
-    const phrases = rows[r].children;
-    for (let c = 0; c < phrases.length; c++) {
-      if (!phrases[c].classList.contains('waiting')) continue;
-      reveal.columnDelays[c] ??= Math.random() * COLUMN_STAGGER;
-      const dueAt = (reveal.columnDelays[c] + (r / rows.length) * (1 - COLUMN_STAGGER)) * reveal.duration;
-      if (elapsed >= dueAt) phrases[c].classList.remove('waiting');
-    }
-  }
-  if (!linesBox.querySelector('.trust-line.waiting')) {
-    reveal.done = true;
-    clearInterval(reveal.timer);
-  }
-}
-
-// Starts the rows appearing, spread over `durationMs` (how long the eye takes to open).
-function startReveal(durationMs) {
-  reveal.start = performance.now();
-  reveal.duration = durationMs;
-  reveal.timer = setInterval(stepReveal, 40);
-  stepReveal();
 }
 
 // ---- Repeatable random numbers ----
@@ -321,7 +279,6 @@ function showFrame(image) {
 // Plays the animation once, holds its last frame, then goes back.
 async function playAnimation() {
   await sleep(reduceMotion ? 0 : GLITCH_IN_MS);
-  startReveal(anim.totalMs);
   const first = reduceMotion ? anim.frameCount - 1 : 0; // less motion: just the open eye
   for (let i = first; i < anim.frameCount; i++) {
     const startedAt = performance.now();
@@ -764,7 +721,6 @@ if (anim) {
   playAnimation();
 } else {
   // The hand-drawn eye is fully open after its crack, pause and opening.
-  setTimeout(() => startReveal(CRACK_MS + PAUSE_MS + OPEN_MS), Math.max(0, GLITCH_IN_MS - (performance.now() - start)));
   const openedAt = reduceMotion ? 0 : GLITCH_IN_MS + CRACK_MS + PAUSE_MS + OPEN_MS;
   goBack(Math.max(0, openedAt - (performance.now() - start)) + BACK_AFTER_MS);
 }

@@ -37,11 +37,6 @@ body {
     white-space: nowrap;
 }
 
-/* Not shown yet: phrases appear line by line while the eye opens (eye.js). */
-.trust-line.waiting {
-    visibility: hidden;
-}
-
 #eye {
     position: fixed;
     left: 50%;
