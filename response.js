@@ -14,7 +14,8 @@
   const PAUSE_AFTER = { '.': 280, '!': 280, ',': 140, '\n': 600 };
   const REPLY =
     "I'm sorry to hear you're going through these troubles ❤️. I care about you and your wellbeing.\n" +
-    "Tell me more about your problems! Don't worry. Your secrets are safe with me...";
+    "Just remember to take care of yourself. Your concerns are always valid! \n" +
+    "Tell me more about your problems. Don't worry. Your secrets are safe with me...";
   const GLITCH_FROM = REPLY.indexOf('Your secrets');      // the last sentence
   const GLITCH_RAMP_MS = 2500;  // the glitch builds up to full strength over this long
   const TEAR_MS = 1600;         // after the last letter: the reply tears away
