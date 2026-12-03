@@ -3,7 +3,7 @@
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
 // white in the eye's solid black pupil, warped to fill it.
 //
-// The eye is the animation in images/eye-animation-red.png (an animated PNG,
+// The eye is the animation in images/eye-animation-final.png (an animated PNG,
 // played frame by frame by eye-frames.js). While its pupil is a see-through
 // hole, the black pupil with the answer shows through it; while its pupil
 // is red, the camera shows inside the red, following the person's face
@@ -20,7 +20,7 @@ import { openAnimation, findPupil } from './eye-frames.js';
 import { startEyeCamera, drawFace } from './eye-camera.js';
 import { colourSplit, pickColours, startColourBars, drawColourBars, burstColourBars } from './colour-bars.js';
 
-const ANIMATION_URL = 'images/eye-animation-red.png'; // the Answers page downloads it in advance
+const ANIMATION_URL = 'images/eye-animation-final.png'; // the Answers page downloads it in advance
 const LOAD_TIMEOUT_MS = 10000; // if the animation takes longer to load, draw the eye instead
 const WORDS_IN_RED_PUPIL = false; // set to true to also scrawl the answer in white over the camera in the red pupil
 const RED_BLEND = 'overlay';     // how the red is laid over the camera
