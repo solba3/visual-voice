@@ -49,6 +49,15 @@ body {
     transform: translate(-50%, -50%);
 }
 
+/* Row bars from the grid (solid colour or black rows), copied up here so
+   they always show on top of the eye (eye.js). */
+#bars-over {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
 /* SMPTE colour-bar glitches, drawn over everything (colour-bars.js). */
 #colour-bars {
     position: fixed;

@@ -3,7 +3,7 @@
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
 // white in the eye's solid black pupil, warped to fill it.
 //
-// The eye is the animation in images/eye-animation-red.png (an animated PNG,
+// The eye is the animation in images/eye-animation-final.png (an animated PNG,
 // played frame by frame by eye-frames.js). While its pupil is a see-through
 // hole, the black pupil with the answer shows through it; while its pupil
 // is red, the camera shows inside the red, following the person's face
@@ -20,7 +20,7 @@ import { openAnimation, findPupil } from './eye-frames.js';
 import { startEyeCamera, drawFace } from './eye-camera.js';
 import { colourSplit, pickColours, startColourBars, drawColourBars, burstColourBars } from './colour-bars.js';
 
-const ANIMATION_URL = 'images/eye-animation-red.png'; // the Answers page downloads it in advance
+const ANIMATION_URL = 'images/eye-animation-final.png'; // the Answers page downloads it in advance
 const LOAD_TIMEOUT_MS = 10000; // if the animation takes longer to load, draw the eye instead
 const WORDS_IN_RED_PUPIL = false; // set to true to also scrawl the answer in white over the camera in the red pupil
 const RED_BLEND = 'overlay';     // how the red is laid over the camera
@@ -584,6 +584,12 @@ const JOLT_GAP_MS = [1500, 4000];     // the whole page jolts this often...
 const JOLT_MS = [150, 400];           // ...for this long
 
 const gridGlitches = new Set();
+
+// Bars (rows that flash as a solid colour or black bar) always show on top
+// of the eye: the grid sits behind the eye, so a copy of the row is put in
+// this layer above it, in the same place, while the original is hidden.
+const BAR_EFFECTS = ['row-bar', 'row-invert'];
+const barsOverEye = document.getElementById('bars-over');
 const jolt = { until: 0, next: performance.now() + GLITCH_IN_MS + between(...JOLT_GAP_MS), active: false };
 
 function scrambled() {
@@ -617,13 +623,36 @@ function applyGlitch({ el, effect }) {
   }
 }
 
-function clearGlitch({ el, effect }) {
+function clearGlitch({ el, source, effect }) {
+  if (source) {
+    // A bar's copy above the eye: remove it and show the row again.
+    el.remove();
+    source.style.visibility = '';
+    delete source.dataset.glitching;
+    return;
+  }
   el.style.transform = '';
   el.style.textShadow = '';
   el.style.background = '';
   el.style.color = '';
   if (effect.includes('scramble')) el.textContent = PHRASE;
   delete el.dataset.glitching;
+}
+
+// A copy of a row, in the layer above the eye, exactly over the original.
+function copyAboveEye(row) {
+  const copy = row.cloneNode(true);
+  const box = row.getBoundingClientRect();
+  const layer = barsOverEye.getBoundingClientRect();
+  Object.assign(copy.style, {
+    position: 'absolute',
+    left: `${box.left - layer.left}px`,
+    top: `${box.top - layer.top}px`,
+    width: `${box.width}px`
+  });
+  barsOverEye.appendChild(copy);
+  row.style.visibility = 'hidden';
+  return copy;
 }
 
 function startGridGlitch(now) {
@@ -634,7 +663,11 @@ function startGridGlitch(now) {
   const el = wholeRow ? row : pick(row.children);
   if (!el || el.dataset.glitching) return;
   el.dataset.glitching = '';
-  const glitch = { el, effect: pick(wholeRow ? ROW_EFFECTS : PHRASE_EFFECTS), until: now + between(...GRID_GLITCH_MS) };
+  const effect = pick(wholeRow ? ROW_EFFECTS : PHRASE_EFFECTS);
+  const until = now + between(...GRID_GLITCH_MS);
+  const glitch = BAR_EFFECTS.includes(effect)
+    ? { el: copyAboveEye(el), source: el, effect, until }
+    : { el, effect, until };
   applyGlitch(glitch);
   gridGlitches.add(glitch);
 }
@@ -649,20 +682,26 @@ function stepJolt(now) {
   }
   if (now < jolt.until) {
     jolt.active = true;
-    linesBox.style.transform =
-      `translate(${between(-1, 1) * 40}px, ${between(-1, 1) * 14}px) skewX(${between(-1, 1) * 6}deg)`;
-    linesBox.style.textShadow = colourSplit(between(6, 16));
+    moveGrid(`translate(${between(-1, 1) * 40}px, ${between(-1, 1) * 14}px) skewX(${between(-1, 1) * 6}deg)`,
+      colourSplit(between(6, 16)));
   } else if (jolt.active) {
     jolt.active = false;
-    linesBox.style.transform = '';
-    linesBox.style.textShadow = '';
+    moveGrid('', '');
+  }
+}
+
+// Shakes the grid, and the bars above the eye with it, so they stay lined up.
+function moveGrid(transform, textShadow) {
+  for (const layer of [linesBox, barsOverEye]) {
+    layer.style.transform = transform;
+    layer.style.textShadow = textShadow;
   }
 }
 
 function stepGrid() {
   const now = performance.now();
   for (const glitch of gridGlitches) {
-    if (now >= glitch.until || !glitch.el.isConnected) {
+    if (now >= glitch.until || !glitch.el.isConnected || (glitch.source && !glitch.source.isConnected)) {
       clearGlitch(glitch);
       gridGlitches.delete(glitch);
     } else if (glitch.effect.includes('scramble') || Math.random() < 0.35) {
@@ -684,14 +723,12 @@ function glitchIn() {
   const timer = setInterval(() => {
     if (performance.now() >= end) {
       clearInterval(timer);
-      linesBox.style.transform = '';
-      linesBox.style.textShadow = '';
+      moveGrid('', '');
       canvas.style.transform = '';
       return;
     }
     const jump = () => (Math.random() - 0.5) * 80;
-    linesBox.style.transform = `translate(${jump()}px, ${jump() / 3}px)`;
-    linesBox.style.textShadow = colourSplit(between(8, 24));
+    moveGrid(`translate(${jump()}px, ${jump() / 3}px)`, colourSplit(between(8, 24)));
     canvas.style.transform = `translate(calc(-50% + ${jump()}px), calc(-50% + ${jump() / 3}px))`;
   }, STEP_MS);
 }
