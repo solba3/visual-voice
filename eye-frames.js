@@ -1,10 +1,11 @@
 // Eye page: plays the eye-opening animation (an animated PNG) frame by frame,
 // and finds the pupil in each frame.
 //
-// The animation is drawn on a transparent background: the whites of the eye
-// are the only filled area, and the pupil is the see-through hole inside
-// them. eye.js draws the black pupil with the answer *behind* each frame,
-// cut to the shape of that hole, so the eyelids cover and reveal it.
+// The animation is drawn on a transparent background. Its pupil is either
+// a see-through hole inside the whites (eye.js draws the black pupil with
+// the answer behind the frame, cut to that hole, so the eyelids cover and
+// reveal it), or a red disc (eye.js puts the camera inside it, with the red
+// laid over it as a filter). Red is only used for the pupil.
 //
 // Frames are read with Chrome's ImageDecoder, which gives each frame and how
 // long it shows, so the page knows exactly when the animation ends.
@@ -15,6 +16,7 @@ const MIN_PUPIL = 0.0005;    // ignore enclosed specks smaller than this share o
 const MIN_THICKNESS = 0.035; // ...and thin slivers (like gaps between brush strands in a stroke):
                              // a pupil must average at least this share of the frame's height in thickness
 const GROW = 2;              // grow the found hole by this many (search-size) pixels, to tuck under its outline
+const REDNESS = 100;         // how much redder than green and blue a pixel must be to count fully as the red pupil
 
 // Opens the animation at `url`. Resolves to null if it's missing or this
 // browser can't read it frame by frame (eye.js then draws its own eye).
@@ -53,12 +55,13 @@ export async function openAnimation(url) {
 const work = document.createElement('canvas');
 const workCtx = work.getContext('2d', { willReadFrequently: true });
 
-// Finds the pupil: the largest see-through area that's enclosed (can't be
-// reached from the frame's edges without crossing the drawing) and isn't
-// just a thin sliver inside a brush stroke. Returns
-// null while the eye is closed, else { mask, x, y, radius } where mask is a
-// small canvas of the hole (stretch it over the whole frame to use it) and
-// x, y, radius are in frame pixels.
+// Finds the pupil. If the frame has red in it, the pupil is the red area
+// (kind 'red'). Otherwise it's the largest see-through area that's enclosed
+// (can't be reached from the frame's edges without crossing the drawing)
+// and isn't just a thin sliver inside a brush stroke (kind 'hole').
+// Returns null while the eye is closed, else { kind, mask, x, y, radius }
+// where mask is a small canvas of the pupil (stretch it over the whole frame
+// to use it) and x, y, radius are in frame pixels.
 export function findPupil(image, width, height) {
   const scale = Math.min(1, FIND_WIDTH / width);
   const w = Math.max(1, Math.round(width * scale));
@@ -68,6 +71,9 @@ export function findPupil(image, width, height) {
   workCtx.clearRect(0, 0, w, h);
   workCtx.drawImage(image, 0, 0, w, h);
   const pixels = workCtx.getImageData(0, 0, w, h).data;
+
+  const red = findRed(pixels, w, h, scale);
+  if (red) return red;
 
   // 0 = drawing, 1 = see-through and enclosed (for now), 2 = see-through and reachable from the edge
   const state = new Uint8Array(w * h);
@@ -149,10 +155,47 @@ export function findPupil(image, width, height) {
   maskCtx.putImageData(maskPixels, 0, 0);
 
   return {
+    kind: 'hole',
     mask,
     x: (sx / best.length + 0.5) / scale,
     y: (sy / best.length + 0.5) / scale,
     // Big enough to cover the whole hole, even while it's only half open.
     radius: (Math.max(maxX - minX, maxY - minY) / 2 + 1 + GROW) / scale
+  };
+}
+
+// The red pupil, if the frame has one. Each pixel's mask strength is how
+// red it is, so the edges, where red blends into white or black, fade softly.
+function findRed(pixels, w, h, scale) {
+  const mask = document.createElement('canvas');
+  mask.width = w;
+  mask.height = h;
+  const maskCtx = mask.getContext('2d');
+  const maskPixels = maskCtx.createImageData(w, h);
+  let count = 0;
+  let minX = w, maxX = -1, minY = h, maxY = -1;
+  for (let i = 0; i < w * h; i++) {
+    const r = pixels[i * 4], g = pixels[i * 4 + 1], b = pixels[i * 4 + 2], a = pixels[i * 4 + 3];
+    if (a < SEE_THROUGH) continue;
+    const redness = Math.min(1, Math.max(0, (r - Math.max(g, b)) / REDNESS));
+    if (redness <= 0) continue;
+    maskPixels.data[i * 4 + 3] = Math.round(redness * 255);
+    if (redness < 0.5) continue; // only clearly red pixels count towards its size and place
+    count++;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  if (count < w * h * MIN_PUPIL) return null;
+  maskCtx.putImageData(maskPixels, 0, 0);
+  return {
+    kind: 'red',
+    mask,
+    // The middle of the red area's box, and half its larger side: covers the
+    // whole disc even while the lids hide part of it.
+    x: ((minX + maxX) / 2 + 0.5) / scale,
+    y: ((minY + maxY) / 2 + 0.5) / scale,
+    radius: (Math.max(maxX - minX, maxY - minY) / 2 + 1) / scale
   };
 }
