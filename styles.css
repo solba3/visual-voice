@@ -80,14 +80,3 @@ body {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-
-
-  /* Floating affirmation: placed at a random spot, fades in and out. */
-  #affirmation {
-    position: fixed;
-    margin: 0;
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 0.5s;
-    pointer-events: none;
-  }

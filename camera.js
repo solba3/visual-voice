@@ -1,7 +1,6 @@
 // Answers page: starts the webcam in the <video> inside #container.
 // filter.js draws it, with the face filter, onto the page.
-// It starts on page load; the "start" button tries again, e.g. after the
-// person allowed the camera they had first blocked.
+// It starts on page load.
 
 const cameraVideo = document.querySelector('#container video');
 cameraVideo.autoplay = true;
@@ -28,7 +27,5 @@ async function startCamera() {
     console.error('Could not start the camera:', err); // blocked, or no camera found
   }
 }
-
-document.getElementById('start').addEventListener('click', startCamera);
 
 startCamera();

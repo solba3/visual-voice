@@ -21,11 +21,3 @@ function saveAnswer(text) {
     return false; // private mode, storage full, or storage disabled
   }
 }
-
-function clearAnswers() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // storage blocked: nothing was saved, so there is nothing to clear
-  }
-}
