@@ -49,6 +49,15 @@ body {
     transform: translate(-50%, -50%);
 }
 
+/* SMPTE colour-bar glitches, drawn over everything (colour-bars.js). */
+#colour-bars {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
 /* Read by screen readers, not shown. */
 .visually-hidden {
     position: absolute;
