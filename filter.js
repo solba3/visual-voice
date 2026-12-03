@@ -1,18 +1,18 @@
 // Answers page: the face filter.
 //
-// The webcam picture and the chosen face filter are drawn on the #scene
-// canvas, behind the floating answers. The canvas is mirrored in CSS.
+// The webcam picture and the face filter are drawn on the #scene canvas,
+// behind the floating answers. The canvas is mirrored in CSS. The filter
+// covers the eyes with white pixel blocks (pixel-eyes.js), and now and then
+// a camera frame glitches in around the face and replaces them
+// (camera-frame.js).
 //
 // MediaPipe's Face Landmarker finds the face, and its Hand Landmarker finds
 // hands, for grabbing answers (hands.js). It runs in the browser: camera
 // frames are never uploaded. If MediaPipe can't load, the plain camera
 // picture still shows.
-//
-// The arrow buttons switch between the face filters without reloading, so
-// the answers keep floating where they are.
 
 import { updateEyes, drawPixelEyes } from './pixel-eyes.js';
-import { updateFace, drawGlitchFace, setGlitchFaceActive } from './glitch-face.js';
+import { updateFrameFace, updateCameraFrame } from './camera-frame.js';
 import { updateHands } from './hands.js';
 
 const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
@@ -33,33 +33,6 @@ const sceneCtx = scene.getContext('2d');
 // face tracking and drawing, so the filter always matches the picture.
 const still = document.createElement('canvas');
 const stillCtx = still.getContext('2d');
-
-// ---- The face filters ----
-
-const FILTERS = [
-  {
-    name: 'Pixel eyes', // pixel-eyes.js
-    draw: (ctx, now, opacity) => drawPixelEyes(ctx, now, opacity),
-    setActive: () => {}
-  },
-  {
-    name: 'Glitch', // glitch-face.js
-    draw: (ctx, now) => drawGlitchFace(ctx, still, now),
-    setActive: setGlitchFaceActive
-  }
-];
-let currentFilter = 0;
-const filterName = document.getElementById('filter-name');
-
-function showFilter(index) {
-  FILTERS[currentFilter].setActive(false);
-  currentFilter = (index + FILTERS.length) % FILTERS.length;
-  FILTERS[currentFilter].setActive(true);
-  filterName.textContent = `Filter: ${FILTERS[currentFilter].name}`; // for screen readers
-}
-
-document.getElementById('filter-prev').addEventListener('click', () => showFilter(currentFilter - 1));
-document.getElementById('filter-next').addEventListener('click', () => showFilter(currentFilter + 1));
 
 let faceLandmarker = null;
 let handLandmarker = null;
@@ -128,7 +101,7 @@ function analyse(now) {
     const result = faceLandmarker.detectForVideo(still, now);
     if (result.faceLandmarks.length > 0) {
       updateEyes(result.faceLandmarks[0], scene.width, scene.height);
-      updateFace(result.faceLandmarks[0], scene.width, scene.height, now);
+      updateFrameFace(result.faceLandmarks[0], scene.width, scene.height, now);
       faceMisses = 0;
     } else if (++faceMisses === MISSES_BEFORE_FADE) {
       faceLostAt = now;
@@ -146,10 +119,11 @@ function analyse(now) {
 const grabbed = () => document.documentElement.hasAttribute('data-grabbed');
 
 function draw(now) {
-  // The camera picture, then the chosen filter on the face.
+  // The camera picture, then the filter on the face.
   sceneCtx.drawImage(still, 0, 0);
   const opacity = faceMisses < MISSES_BEFORE_FADE ? 1 : 1 - (now - faceLostAt) / FADE_MS;
-  FILTERS[currentFilter].draw(sceneCtx, now, opacity);
+  // The camera frame, while it shows, replaces the white blocks.
+  if (!updateCameraFrame(scene, now)) drawPixelEyes(sceneCtx, now, opacity);
 
   // After a grab, the picture breaks into slices that jump sideways.
   if (grabbed()) {

@@ -61,43 +61,8 @@ body {
       z-index: 2;
     }
 
-/* ---- Arrow buttons: switch between the face filters ---- */
-.filter-arrow {
-    position: fixed;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 2;
-    width: 44px;
-    height: 44px;
-    padding: 8px;
-    border: 2px solid black;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.85);
-    color: black;
-    cursor: pointer;
-}
-
-#filter-prev {
-    left: 16px;
-}
-
-#filter-next {
-    right: 16px;
-}
-
-.filter-arrow svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-/* ---- Camcorder frame shown now and then by the "Glitch" filter ----
-   It follows the tracked face: glitch-face.js sets its position and size,
+/* ---- Camcorder frame that glitches in around the face (camera-frame.js) ----
+   It follows the tracked face: camera-frame.js sets its position and size,
    and --frame-size (its font size), which everything inside scales with. */
 #viewfinder {
     position: fixed;
