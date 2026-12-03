@@ -183,6 +183,30 @@ body {
     .spinner { animation-duration: 3s; }
 }
 
+/* "Thinking..." dots: one, two, three, then back to one. Hidden dots keep
+   their space, so the text doesn't shift sideways. */
+.dots span:nth-child(2) {
+    animation: second-dot 1.2s step-end infinite;
+}
+
+.dots span:nth-child(3) {
+    animation: third-dot 1.2s step-end infinite;
+}
+
+@keyframes second-dot {
+    0% { visibility: hidden; }
+    33.333% { visibility: visible; }
+}
+
+@keyframes third-dot {
+    0% { visibility: hidden; }
+    66.666% { visibility: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dots span { animation: none; } /* all three dots, still */
+}
+
 /* Read by screen readers, not shown. */
 .visually-hidden {
     position: absolute;
