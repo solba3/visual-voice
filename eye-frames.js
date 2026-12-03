@@ -33,14 +33,11 @@ export async function openAnimation(url) {
     const first = await decoder.decode({ frameIndex: 0 });
     const width = first.image.displayWidth;
     const height = first.image.displayHeight;
-    const frameMs = (first.image.duration ?? 0) / 1000 || 1000 / 24;
     first.image.close();
     return {
       frameCount,
       width,
       height,
-      // How long the whole animation plays (assuming even frame timings).
-      totalMs: frameCount * frameMs,
       // Frame i as an image to draw (close() it when done), and how long it shows.
       async frame(i) {
         const { image } = await decoder.decode({ frameIndex: i });
