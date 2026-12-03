@@ -3,9 +3,11 @@
 // answer grabbed on the Answers page (grab-transition.js) is scrawled in
 // white in the eye's solid black pupil, warped to fill it.
 //
-// The eye is the animation in images/eye-animation.png (an animated PNG,
-// played frame by frame by eye-frames.js), with the pupil drawn into the
-// see-through hole in each frame. If that file is missing, a hand-drawn eye is drawn instead.
+// The eye is the animation in images/eye-animation-red.png (an animated PNG,
+// played frame by frame by eye-frames.js). While its pupil is a see-through
+// hole, the black pupil with the answer shows through it; while its pupil
+// is red, the camera shows inside the red, following the person's face
+// (eye-camera.js), with the red laid over it as a filter. If that file is missing, a hand-drawn eye is drawn instead.
 // 3 seconds after the eye is fully open, the page glitches back to the share
 // page (or, in the projector window, to the Answers page).
 //
@@ -14,9 +16,12 @@
 import { glitchOut } from './glitch-out.js';
 import { isProjector } from './projector-screen.js';
 import { openAnimation, findPupil } from './eye-frames.js';
+import { startEyeCamera, drawFace } from './eye-camera.js';
 
-const ANIMATION_URL = 'images/eye-animation.png';
-const LOAD_TIMEOUT_MS = 4000; // if the animation takes longer to load, draw the eye instead
+const ANIMATION_URL = 'images/eye-animation-red.png'; // the Answers page downloads it in advance
+const LOAD_TIMEOUT_MS = 10000; // if the animation takes longer to load, draw the eye instead
+const WORDS_IN_RED_PUPIL = true; // the answer is also scrawled in white over the camera in the red pupil
+const RED_BLEND = 'overlay';     // how the red is laid over the camera
 
 const GLITCH_IN_MS = 500;   // the page arrives glitching, then settles
 const STEP_MS = 60;         // glitches change this often
@@ -266,24 +271,43 @@ function drawAnimatedEye(boil) {
   const left = (W - width) / 2;
   const top = (H - height) / 2;
 
-  // Behind the frame: the black pupil with the answer, cut to the hole.
-  if (pupil) {
-    const p = pupilLayer.ctx;
-    const r = Math.round(pupil.radius * scale);
-    const x = left + pupil.x * scale;
-    const y = top + pupil.y * scale;
-    p.clearRect(0, 0, W, H);
-    p.globalCompositeOperation = 'source-over';
-    p.fillStyle = 'black';
-    p.fillRect(x - r, y - r, r * 2, r * 2);
-    p.drawImage(scrawl(r, Math.floor(boil / 2)), x - r, y - r, r * 2, r * 2);
+  const p = pupilLayer.ctx;
+  const r = pupil ? Math.round(pupil.radius * scale) : 0;
+  const x = pupil ? left + pupil.x * scale : 0;
+  const y = pupil ? top + pupil.y * scale : 0;
+  const cutToPupil = () => {
     p.globalCompositeOperation = 'destination-in';
     p.drawImage(pupil.mask, left, top, width, height);
     p.globalCompositeOperation = 'source-over';
+  };
+
+  // A see-through pupil: the black pupil with the answer goes behind the
+  // frame, cut to the hole.
+  if (pupil?.kind === 'hole') {
+    p.clearRect(0, 0, W, H);
+    p.fillStyle = 'black';
+    p.fillRect(x - r, y - r, r * 2, r * 2);
+    p.drawImage(scrawl(r, Math.floor(boil / 2)), x - r, y - r, r * 2, r * 2);
+    cutToPupil();
     ctx.drawImage(pupilLayer.canvas, 0, 0, W, H);
   }
 
   ctx.drawImage(frameImage, left, top, width, height);
+
+  // A red pupil: the camera, following the face, with the frame's red laid
+  // over it, cut to the red, on top of the frame. Without a camera, the red
+  // shows as drawn.
+  if (pupil?.kind === 'red') {
+    p.clearRect(0, 0, W, H);
+    if (drawFace(p, x - r, y - r, r * 2)) {
+      p.globalCompositeOperation = RED_BLEND;
+      p.drawImage(frameImage, left, top, width, height);
+      p.globalCompositeOperation = 'source-over';
+      if (WORDS_IN_RED_PUPIL) p.drawImage(scrawl(r, Math.floor(boil / 2)), x - r, y - r, r * 2, r * 2);
+      cutToPupil();
+      ctx.drawImage(pupilLayer.canvas, 0, 0, W, H);
+    }
+  }
 }
 
 function showFrame(image) {
@@ -680,6 +704,7 @@ window.addEventListener('resize', () => {
 });
 requestAnimationFrame(draw);
 if (anim) {
+  startEyeCamera(); // ready by the time the red pupil appears
   playAnimation();
 } else {
   // The hand-drawn eye is fully open after its crack, pause and opening.
