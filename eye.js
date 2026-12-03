@@ -7,9 +7,10 @@
 // played frame by frame by eye-frames.js). While its pupil is a see-through
 // hole, the black pupil with the answer shows through it; while its pupil
 // is red, the camera shows inside the red, following the person's face
-// (eye-camera.js), with the red laid over it as a filter. If that file is missing, a hand-drawn eye is drawn instead.
-// 3 seconds after the eye is fully open, the page glitches back to the share
-// page (or, in the projector window, to the Answers page).
+// (eye-camera.js), with the red laid over it as a filter. If that file is
+// missing, a hand-drawn eye is drawn instead. 3 seconds after the eye is
+// fully open, the page glitches back to the share page (or, in the
+// projector window, to the Answers page).
 //
 // Needs storage.js loaded first (for loadAnswers).
 
@@ -20,7 +21,7 @@ import { startEyeCamera, drawFace } from './eye-camera.js';
 
 const ANIMATION_URL = 'images/eye-animation-red.png'; // the Answers page downloads it in advance
 const LOAD_TIMEOUT_MS = 10000; // if the animation takes longer to load, draw the eye instead
-const WORDS_IN_RED_PUPIL = true; // the answer is also scrawled in white over the camera in the red pupil
+const WORDS_IN_RED_PUPIL = false; // set to true to also scrawl the answer in white over the camera in the red pupil
 const RED_BLEND = 'overlay';     // how the red is laid over the camera
 
 const GLITCH_IN_MS = 500;   // the page arrives glitching, then settles
